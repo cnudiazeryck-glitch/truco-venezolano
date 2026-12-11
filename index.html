@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Truco Venezolano Online</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🃏</text></svg>">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle at center,#0f5132 0%,#062c1b 100%);color:#f8fafc;min-height:100vh;overflow-x:hidden;user-select:none}
+.font-title{font-family:'Cinzel',Georgia,serif}
+.felt-table{background:radial-gradient(ellipse at center,#156d43 0%,#0b462a 75%,#072f1c 100%);box-shadow:inset 0 0 60px rgba(0,0,0,.65),0 12px 32px rgba(0,0,0,.5);border:6px solid #4a2c11}
+.playing-card{width:78px;height:116px;background:linear-gradient(145deg,#fff,#f1f5f9);border-radius:10px;box-shadow:0 6px 14px rgba(0,0,0,.45);border:1.5px solid #cbd5e1;transition:transform .2s,box-shadow .2s;position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:6px;color:#0f172a}
+@media(min-width:640px){.playing-card{width:92px;height:136px;padding:8px}}
+.playing-card.playable{cursor:pointer}
+.playing-card.playable:hover{transform:translateY(-12px) scale(1.04);box-shadow:0 14px 24px rgba(250,204,21,.45);border-color:#facc15}
+.playing-card.face{padding:3px;background:#fbf4e1}
+.card-back{background:repeating-linear-gradient(45deg,#7f1d1d,#7f1d1d 8px,#991b1b 8px,#991b1b 16px);border:3px solid #fef3c7}
+.badge-special{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;padding:1px 6px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.4)}
+.speech-bubble{animation:popIn .25s cubic-bezier(.175,.885,.32,1.275)}
+@keyframes popIn{0%{transform:scale(.5);opacity:0}100%{transform:scale(1);opacity:1}}
+.turn-highlight{background:#f59e0b!important;color:#111827!important;box-shadow:0 0 0 2px #fde68a,0 0 18px 4px rgba(245,158,11,.85);animation:turnPulse 1s ease-in-out infinite alternate}
+.turn-highlight-me{background:#22c55e!important;color:#052e16!important;box-shadow:0 0 0 2px #bbf7d0,0 0 20px 5px rgba(34,197,94,.9);animation:turnPulse 1s ease-in-out infinite alternate}
+.turn-pill{font-size:9px;font-weight:900;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:#f59e0b;color:#111827;box-shadow:0 0 12px rgba(245,158,11,.9);animation:turnPulse 1s ease-in-out infinite alternate;white-space:nowrap}
+.turn-pill-me{background:#22c55e;color:#052e16;box-shadow:0 0 14px rgba(34,197,94,.95)}
+.turn-hand{filter:drop-shadow(0 0 10px rgba(245,158,11,.75));transform:scale(1.03)}
+.turn-hand-me{filter:drop-shadow(0 0 12px rgba(34,197,94,.85));transform:scale(1.03)}
+@keyframes turnPulse{from{transform:scale(1)}to{transform:scale(1.12)}}
+</style>
+</head>
+<body class="flex flex-col justify-between">
+
+<header class="w-full bg-black/40 backdrop-blur-md border-b border-white/10 px-4 py-2.5 flex items-center justify-between z-30">
+  <div class="flex items-center gap-2">
+    <span class="text-2xl">🇻🇪</span>
+    <div>
+      <h1 class="font-title text-base sm:text-xl font-black text-amber-400 tracking-wider leading-none">TRUCO VENEZOLANO</h1>
+      <p id="header-subtitle" class="text-[11px] text-emerald-200/80">Mesa Oficial • Hasta 24 Puntos</p>
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    <button onclick="toggleRules(true)" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold">📜 Reglas</button>
+    <button id="btn-leave" onclick="returnToLobby()" class="hidden px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-600 text-xs font-semibold">Salir</button>
+  </div>
+</header>
+
+<main id="lobby-screen" class="flex-1 flex items-center justify-center p-4">
+  <div class="w-full max-w-xl bg-slate-900/90 border border-amber-500/30 rounded-2xl p-6 shadow-2xl space-y-6">
+    <div class="text-center space-y-1">
+      <h2 class="font-title text-2xl sm:text-3xl font-black text-amber-400">Configurar Partida</h2>
+      <p class="text-sm text-slate-300">Juega contra bots o invita a tus amigos por enlace</p>
+    </div>
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">Tu Nombre en la Mesa</label>
+      <input id="player-name-input" type="text" maxlength="16" value="Pana 1" class="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold focus:outline-none focus:border-amber-400">
+    </div>
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">Modalidad de Cartas</label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button type="button" id="rule-tradicional" onclick="selectRuleMode('tradicional')" class="p-3.5 rounded-xl border-2 text-left transition">
+          <div class="font-bold text-amber-300 text-sm">⚔️ Tradicional (Fijo)</div>
+          <p class="text-xs text-slate-300 mt-1">Espadilla, Bastillo, 7 de Espadas, 7 de Oro, Treses, Doses...</p>
+        </button>
+        <button type="button" id="rule-vira" onclick="selectRuleMode('vira')" class="p-3.5 rounded-xl border-2 text-left transition">
+          <div class="font-bold text-emerald-300 text-sm">🃏 Con Vira (Perico y Perica) ⭐ Oficial</div>
+          <p class="text-xs text-slate-300 mt-1">Caballo de la Vira = Perico (30) • Sota de la Vira = Perica (29).</p>
+        </button>
+      </div>
+    </div>
+    <div class="space-y-2.5 pt-2 border-t border-slate-800">
+      <label class="block text-xs font-bold uppercase tracking-wider text-emerald-400">🤖 Jugar Contra Bots</label>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="startBotGame('1v1')" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm shadow-lg">1 vs 1 (Mano a Mano)</button>
+        <button onclick="startBotGame('2v2')" class="py-3 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 font-bold text-sm shadow-lg">2 vs 2 (En Parejas)</button>
+      </div>
+    </div>
+    <div class="space-y-3 pt-2 border-t border-slate-800">
+      <label class="block text-xs font-bold uppercase tracking-wider text-sky-400">🌐 Jugar Online con Amigos (por enlace)</label>
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="createOnlineRoom('1v1')" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 font-bold text-xs sm:text-sm shadow">Crear Sala 1 vs 1</button>
+        <button onclick="createOnlineRoom('2v2')" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-xs sm:text-sm shadow">Crear Sala 2 vs 2 (4 jugadores)</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="join-code-input" type="text" placeholder="Código de sala..." class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white uppercase focus:outline-none focus:border-sky-400">
+        <button onclick="joinOnlineRoom()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm">Entrar</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<section id="waiting-room" class="hidden flex-1 flex items-center justify-center p-4">
+  <div class="w-full max-w-md bg-slate-900/95 border border-sky-500/40 rounded-2xl p-6 shadow-2xl space-y-5 text-center">
+    <h2 class="font-title text-2xl font-black text-amber-400">Sala en Línea</h2>
+    <p id="waiting-mode-label" class="text-xs text-slate-300"></p>
+    <div class="bg-slate-800 p-3 rounded-xl border border-slate-700 space-y-2">
+      <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Comparte este enlace por WhatsApp</span>
+      <div class="flex gap-2">
+        <input id="share-link-input" type="text" readonly class="flex-1 min-w-0 bg-slate-950 text-xs text-amber-300 px-3 py-2 rounded-lg border border-slate-700">
+        <button onclick="copyShareLink()" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Copiar</button>
+      </div>
+      <button onclick="shareRoom()" class="w-full py-2 rounded-lg bg-green-600 hover:bg-green-500 font-bold text-xs">📲 Compartir (WhatsApp y más)</button>
+      <p class="text-[10px] text-slate-400">Puedes salir de la página para mandar el enlace: la sala se reconecta sola al volver.</p>
+    </div>
+    <div class="text-left space-y-2">
+      <div class="text-xs font-bold uppercase text-slate-400">Jugadores en la mesa:</div>
+      <ul id="waiting-players-list" class="space-y-1.5 text-sm"></ul>
+    </div>
+    <div id="host-controls" class="hidden pt-2">
+      <button onclick="hostStartOnlineMatch()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-sm shadow-lg">▶ Iniciar Partida (los vacíos se llenan con Bots)</button>
+    </div>
+    <p id="guest-waiting-msg" class="hidden text-xs text-amber-300 animate-pulse">Esperando que el anfitrión inicie la partida...</p>
+  </div>
+</section>
+
+<section id="game-screen" class="hidden flex-1 flex flex-col justify-between max-w-5xl w-full mx-auto p-2 sm:p-4 gap-2">
+  <div class="bg-slate-950/80 border border-amber-500/30 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+    <div class="flex items-center gap-4 sm:gap-6">
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold" id="team0-label">Nosotros</div>
+        <div class="flex items-baseline gap-1.5"><span id="team0-score" class="text-2xl font-black">0</span><span id="team0-phase" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">Malas</span></div>
+      </div>
+      <div class="text-slate-600 font-black">VS</div>
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-rose-400 font-bold" id="team1-label">Ellos</div>
+        <div class="flex items-baseline gap-1.5"><span id="team1-score" class="text-2xl font-black">0</span><span id="team1-phase" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">Malas</span></div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="flex flex-col items-end"><span class="text-[10px] uppercase text-slate-400 font-bold">Bazas</span><div id="baza-dots" class="flex gap-1.5 mt-0.5"></div></div>
+      <div class="bg-amber-500/20 border border-amber-400/40 px-3 py-1 rounded-xl text-right">
+        <div class="text-[10px] text-amber-300 font-bold uppercase" id="truco-stake-title">Mano en juego</div>
+        <div id="truco-stake-label" class="text-xs sm:text-sm font-black">1 Punto</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="felt-table flex-1 rounded-3xl p-3 sm:p-5 flex flex-col justify-between relative min-h-[370px] sm:min-h-[430px]">
+      <div id="vira-intro" class="hidden absolute inset-0 z-10 items-center justify-center flex-col gap-1.5 bg-black/45 rounded-3xl pointer-events-none">
+        <span class="text-xs uppercase font-extrabold tracking-widest text-amber-300">La Vira</span>
+        <div id="vira-intro-card"></div>
+        <span id="vira-hint" class="text-xs text-amber-100 font-bold text-center px-4"></span>
+      </div>
+      <div id="vira-corner" class="hidden absolute top-2 left-2 z-10 flex-col items-start pointer-events-none">
+        <span class="text-[9px] uppercase font-extrabold tracking-wider text-amber-300 bg-black/60 px-1.5 py-0.5 rounded">Vira</span>
+        <div id="vira-corner-card" style="transform:scale(.52);transform-origin:top left;margin-bottom:-58px"></div>
+      </div>
+    <div class="flex flex-col items-center relative">
+      <div id="speech-top" class="hidden speech-bubble absolute -bottom-9 z-20 bg-amber-400 text-slate-950 font-black text-xs px-3 py-1 rounded-full shadow-lg border-2 border-white"></div>
+      <div class="flex items-center gap-2 mb-1">
+        <span id="name-top" class="text-xs font-bold bg-black/50 px-2.5 py-0.5 rounded-full text-slate-200">Oponente</span>
+        <span id="role-top" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 hidden">MANO</span>
+        <span id="turn-top" class="turn-pill hidden">▶ TURNO</span>
+      </div>
+      <div id="hand-top" class="flex gap-1.5 justify-center"></div>
+    </div>
+
+    <div class="flex items-center justify-between my-2 gap-2">
+      <div id="seat-left" class="hidden flex-col items-center relative w-20 sm:w-28">
+        <div id="speech-left" class="hidden speech-bubble absolute -top-7 z-20 bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-full shadow-lg whitespace-nowrap"></div>
+        <span id="name-left" class="text-[11px] font-bold bg-black/50 px-2 py-0.5 rounded-full text-rose-200 mb-1 truncate max-w-full"></span>
+        <span id="role-left" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 mb-1 hidden">MANO</span>
+        <span id="turn-left" class="turn-pill hidden mb-1">▶ TURNO</span>
+        <div id="hand-left" class="flex flex-col -space-y-8"></div>
+      </div>
+
+      <div class="flex-1 flex flex-col items-center justify-center">
+        <div id="status-banner" class="mb-2 px-3 py-1 rounded-full bg-black/55 border border-white/15 text-xs sm:text-sm font-bold text-amber-300 text-center">Preparando mesa...</div>
+        <div class="flex items-center justify-center gap-4 sm:gap-8">
+          <div id="center-cards" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 min-h-[120px]"></div>
+        </div>
+      </div>
+
+      <div id="seat-right" class="hidden flex-col items-center relative w-20 sm:w-28">
+        <div id="speech-right" class="hidden speech-bubble absolute -top-7 z-20 bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-full shadow-lg whitespace-nowrap"></div>
+        <span id="name-right" class="text-[11px] font-bold bg-black/50 px-2 py-0.5 rounded-full text-rose-200 mb-1 truncate max-w-full"></span>
+        <span id="role-right" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 mb-1 hidden">MANO</span>
+        <span id="turn-right" class="turn-pill hidden mb-1">▶ TURNO</span>
+        <div id="hand-right" class="flex flex-col -space-y-8"></div>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center relative">
+      <div id="speech-bottom" class="hidden speech-bubble absolute -top-9 z-20 bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1 rounded-full shadow-lg border-2 border-white"></div>
+      <div id="hand-bottom" class="flex gap-2.5 sm:gap-4 justify-center mb-2"></div>
+      <div class="flex items-center gap-2">
+        <span id="name-bottom" class="text-xs font-bold bg-black/60 px-3 py-0.5 rounded-full text-emerald-300">Tú</span>
+        <span id="role-bottom" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 hidden">MANO</span>
+        <span id="turn-bottom" class="turn-pill hidden">▶ TURNO</span>
+        <span id="my-envido-hint" class="text-[11px] font-bold bg-slate-900/80 border border-slate-700 px-2.5 py-0.5 rounded-full text-amber-300"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="action-panel" class="bg-slate-950/90 border border-slate-800 rounded-2xl p-2.5 sm:p-3 flex flex-wrap items-center justify-center gap-2 min-h-[58px]"></div>
+  <div id="game-log" class="bg-black/40 rounded-xl px-3 py-1.5 text-xs text-slate-300 h-14 overflow-y-auto space-y-0.5 border border-white/5"></div>
+</section>
+
+<div id="winner-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-slate-900 border-2 border-amber-400 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+    <div class="text-5xl">🏆</div>
+    <h2 id="winner-title" class="font-title text-2xl font-black text-amber-400">¡Victoria!</h2>
+    <p id="winner-subtitle" class="text-sm text-slate-300"></p>
+    <button onclick="rematchGame()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-sm shadow-lg">🔄 Jugar Revancha</button>
+    <button onclick="returnToLobby(true)" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-xs text-slate-300">Volver al Menú</button>
+  </div>
+</div>
+
+<div id="rules-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 max-w-lg w-full max-h-[85vh] overflow-y-auto space-y-4 text-sm text-slate-200">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <h3 class="font-title text-lg font-black text-amber-400">Reglas del Truco Venezolano</h3>
+      <button onclick="toggleRules(false)" class="text-slate-400 hover:text-white font-bold text-lg">✕</button>
+    </div>
+    <div class="space-y-2 text-xs leading-relaxed">
+      <p><strong class="text-amber-300">1. Objetivo:</strong> Ganar <strong>24 puntos</strong> (12 <em>Malas</em> y 12 <em>Buenas</em>).</p>
+      <p><strong class="text-amber-300">2. Jerarquía (mayor a menor):</strong></p>
+      <ul class="list-disc pl-5 space-y-0.5 text-slate-300">
+        <li><strong>Perico</strong> y <strong>Perica</strong> (Caballo y Sota del palo de la Vira, solo modo Con Vira)</li>
+        <li><strong>1 de Espadas</strong> (Espadilla), <strong>1 de Bastos</strong> (Bastillo)</li>
+        <li><strong>7 de Espadas</strong>, <strong>7 de Oro</strong></li>
+        <li>Todos los <strong>3</strong>, luego todos los <strong>2</strong></li>
+        <li>1 de Copas y 1 de Oro; luego Reyes, Caballos y Sotas</li>
+        <li>7 de Copas y 7 de Bastos; luego 6, 5 y 4</li>
+      </ul>
+      <p><strong class="text-amber-300">3. Vira:</strong> Perico = Caballo (11) del palo de la vira, Perica = Sota (10). Si la vira es el Caballo, el Perico pasa a ser el <strong>Rey</strong>; si es la Sota, la Perica pasa a ser el Rey.</p>
+      <p><strong class="text-amber-300">4. Envido:</strong> solo en la 1ª baza y antes de jugar tu primera carta. 2 cartas del mismo palo suman su valor + 20 (figuras 0). Perico = 30, Perica = 29 (+ la otra carta). Vale 2 pts; puedes subir con "quiero y N más" o "la Falta" (lo que le falta al equipo que va ganando para llegar a 24). Si no lo quieren: 1 pt (o lo ya aceptado). Quien cantó truco ya no puede envidar. Empate: gana el más cercano al mano.</p>
+      <p><strong class="text-amber-300">5. Flor:</strong> 3 cartas del mismo palo (o 2 + Perico/Perica) = 3 pts; anula el envido. Si ambos tienen flor: <em>"la mía es chica"</em> compara y la más alta cobra 3; <em>flor envido</em> = 5 pts; si no la quieren cobras 3. <strong>Reservada</strong> (Perico + Perica + otra carta): vale 59 + la carta y asegura 5 pts (3 flor + 1 envite + 1 truco).</p>
+      <p><strong class="text-amber-300">6. Truco:</strong> 1 pt → Truco (3) → Retruco (6) → Vale Nueve (9) → Vale Juego (define la partida). Si no quieren cobras el nivel anterior. Con "Envido primero" puedes envidar antes de contestar un truco. Si el Perico ya ganó tras la 1ª baza, no valen más cantos.</p>
+      <p><strong class="text-amber-300">7. Pardas:</strong> si empardan la 2ª o la 3ª gana quien ganó la 1ª. Si empardan la 1ª decide la 2ª. Si todo es pardo gana la mejor carta de la 2ª baza (y luego el mano).</p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[60] bg-slate-800 border border-amber-400/50 text-sm px-4 py-2 rounded-xl shadow-xl"></div>
+
+<script>
+const SUITS=[{id:'espadas',symbol:'⚔️',color:'text-sky-700'},{id:'bastos',symbol:'🌿',color:'text-emerald-700'},{id:'oros',symbol:'🪙',color:'text-amber-600'},{id:'copas',symbol:'🏆',color:'text-rose-700'}];
+const RANKS=[1,2,3,4,5,6,7,10,11,12];
+let introHand=-1,introUntil=0,ME=0,isHost=true,peer=null,connections=[],hostConn=null,onlinePlayers=[];
+let selectedRuleMode='vira',gameState=null,botTimer=null,lastMode='1v1',lastPlayers=null;
+const $=id=>document.getElementById(id);
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hidden');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hidden'),2500);}
+function toggleRules(s){$('rules-modal').classList.toggle('hidden',!s);}
+function selectRuleMode(m){
+  selectedRuleMode=m;
+  $('rule-tradicional').className='p-3.5 rounded-xl border-2 text-left transition '+(m==='tradicional'?'border-amber-400 bg-amber-500/15':'border-slate-700 bg-slate-800/70');
+  $('rule-vira').className='p-3.5 rounded-xl border-2 text-left transition '+(m==='vira'?'border-emerald-400 bg-emerald-500/15':'border-slate-700 bg-slate-800/70');
+}
+selectRuleMode('vira');
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function getPlayerName(){return $('player-name-input').value.trim()||'Pana';}
+
+// ===== CARTAS =====
+function createDeck(){
+  const d=[];for(const s of SUITS)for(const r of RANKS)d.push({suit:s.id,rank:r});
+  for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}
+  return d;
+}
+// Si la vira es Caballo (11) el Perico pasa a ser el Rey; si es Sota (10) la Perica pasa a ser el Rey
+const piezas=v=>v?({perico:v.rank===11?12:11,perica:v.rank===10?12:10}):null;
+function getSpecialTag(c,v,m){
+  if(!c)return null;
+  if(m==='vira'&&v){const p=piezas(v);if(c.suit===v.suit&&c.rank===p.perico)return'PERICO';if(c.suit===v.suit&&c.rank===p.perica)return'PERICA';}
+  if(c.suit==='espadas'&&c.rank===1)return'ESPADILLA';
+  if(c.suit==='bastos'&&c.rank===1)return'BASTILLO';
+  if(c.suit==='espadas'&&c.rank===7)return'7 ESPADAS';
+  if(c.suit==='oros'&&c.rank===7)return'7 ORO';
+  return null;
+}
+function getCardPower(c,v,m){
+  const t=getSpecialTag(c,v,m);
+  if(t==='PERICO')return 100;if(t==='PERICA')return 99;
+  if(t==='ESPADILLA')return 95;if(t==='BASTILLO')return 94;
+  if(t==='7 ESPADAS')return 93;if(t==='7 ORO')return 92;
+  return({3:90,2:89,1:88,12:85,11:84,10:83,7:82,6:81,5:80})[c.rank]||79;
+}
+const val=c=>c.rank>=10?0:c.rank;
+const isWild=(c,v,m)=>{const t=getSpecialTag(c,v,m);return t==='PERICO'||t==='PERICA';};
+function hasFlor(h,v,m){
+  if(!h||h.length<3)return false;
+  const w=h.filter(c=>isWild(c,v,m)),n=h.filter(c=>!isWild(c,v,m));
+  if(w.length>=2)return true;
+  if(w.length===1)return n[0].suit===n[1].suit;
+  return n[0].suit===n[1].suit&&n[1].suit===n[2].suit;
+}
+const hasReservada=(h,v,m)=>{const t=h.map(c=>getSpecialTag(c,v,m));return t.includes('PERICO')&&t.includes('PERICA');};
+function calculateFlorPoints(h,v,m){
+  const tags=h.map(c=>getSpecialTag(c,v,m));
+  const hasPerico=tags.includes('PERICO'),hasPerica=tags.includes('PERICA');
+  const isP=i=>tags[i]==='PERICO'||tags[i]==='PERICA';
+  if(hasPerico&&hasPerica){const o=h.find((c,i)=>!isP(i));return 59+(o?val(o):0);} // Reservada: 30+29+carta
+  if(hasPerico||hasPerica)return(hasPerico?30:29)+h.reduce((a,c,i)=>a+(isP(i)?0:val(c)),0);
+  return 20+h.reduce((a,c)=>a+val(c),0);
+}
+function calculateEnvidoPoints(h,v,m){
+  if(!h||!h.length)return 0;
+  const perico=h.find(c=>getSpecialTag(c,v,m)==='PERICO'),perica=h.find(c=>getSpecialTag(c,v,m)==='PERICA');
+  if(perico||perica){
+    let best=0;for(const c of h){if(c===perico||c===perica)continue;best=Math.max(best,val(c));}
+    return(perico?30:29)+best;
+  }
+  let best=0;
+  for(let i=0;i<h.length;i++){
+    best=Math.max(best,val(h[i]));
+    for(let j=i+1;j<h.length;j++)if(h[i].suit===h[j].suit)best=Math.max(best,20+val(h[i])+val(h[j]));
+  }
+  return best;
+}
+
+// ===== INICIO =====
+function startBotGame(mode){
+  isHost=true;ME=0;
+  const me=getPlayerName();
+  lastMode=mode;
+  lastPlayers=mode==='1v1'
+    ?[{name:me,isBot:false,team:0},{name:'Bot El Catire',isBot:true,team:1}]
+    :[{name:me,isBot:false,team:0},{name:'BotGocho',isBot:true,team:1},{name:'BotPana (Compa)',isBot:true,team:0},{name:'BotMaracucho',isBot:true,team:1}];
+  initMatch(lastPlayers,mode,selectedRuleMode);
+}
+function initMatch(players,mode,ruleMode){
+  $('lobby-screen').classList.add('hidden');
+  $('waiting-room').classList.add('hidden');
+  $('winner-modal').classList.add('hidden');
+  $('game-screen').classList.remove('hidden');
+  $('btn-leave').classList.remove('hidden');
+  $('header-subtitle').textContent=`${mode.toUpperCase()} • ${ruleMode==='vira'?'Con Vira (Perico y Perica)':'Tradicional'} • 24 Pts`;
+  introHand=-1;
+  gameState={players,mode,ruleMode,scores:[0,0],manoIndex:0,turnIndex:0,viraCard:null,hands:[],initialHands:[],playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,logs:[],speeches:{},handOver:false,matchWinner:null,locked:false};
+  startNewHand();
+}
+function rematchGame(){
+  if(!isHost)return toast('Solo el anfitrión puede iniciar la revancha.');
+  gameState.scores=[0,0];gameState.manoIndex=0;gameState.matchWinner=null;
+  $('winner-modal').classList.add('hidden');
+  startNewHand();
+}
+function returnToLobby(force){
+  if(!force&&gameState&&gameState.matchWinner===null&&!confirm('¿Salir de la partida?'))return;
+  clearTimeout(botTimer);gameState=null;introHand=-1;
+  if(isHost&&roomCode)connections.forEach(c=>{try{if(c.open)c.send({type:'CLOSED'});}catch(e){}});
+  roomCode=null;joinCode=null;guestBusy=false;guestEverJoined=false;guestRetrying=false;clearTimeout(reconTimer);
+  store.del('truco-host');store.del('truco-guest');
+  const p=peer;peer=null;hostConn=null;connections=[];onlinePlayers=[];
+  if(p){setTimeout(()=>{try{p.destroy();}catch(e){}},300);}
+  isHost=true;ME=0;
+  ['game-screen','waiting-room','winner-modal','btn-leave'].forEach(i=>$(i).classList.add('hidden'));
+  $('lobby-screen').classList.remove('hidden');
+  $('header-subtitle').textContent='Mesa Oficial • Hasta 24 Puntos';
+}
+function addLog(t){gameState.logs.unshift(t);if(gameState.logs.length>25)gameState.logs.pop();}
+function setSpeech(seat,text){
+  gameState.speeches[seat]={text,time:Date.now()};
+  setTimeout(()=>{if(gameState)renderGame();},4100);
+}
+function startNewHand(){
+  const g=gameState,deck=createDeck(),n=g.players.length;
+  g.hands=Array.from({length:n},()=>[]);
+  for(let r=0;r<3;r++)for(let p=0;p<n;p++)g.hands[(g.manoIndex+p)%n].push(deck.pop());
+  g.initialHands=g.hands.map(h=>[...h]);
+  g.viraCard=g.ruleMode==='vira'?deck.pop():null;
+  g.handNo=(g.handNo||0)+1;
+  Object.assign(g,{trucoCallers:[],bazaHistory:[],reservadaTeam:null,suspended:null,playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,handOver:false,locked:false,turnIndex:g.manoIndex,speeches:{}});
+  addLog(`--- Nueva mano • Mano: ${g.players[g.manoIndex].name} ---`);
+  update();
+}
+// Envido y Flor se pueden cantar en la 1ª baza mientras ese jugador aún no haya jugado su carta
+const canEnvFlor=(g,seat)=>g.currentBaza===0&&!g.playedCards.some(e=>e.seat===seat);
+const trucoPts=l=>[1,3,6,9,24][l]||24;
+const trucoName=l=>({1:'¡TRUCO!',2:'¡RETRUCO!',3:'¡VALE NUEVE!',4:'¡VALE JUEGO!'})[l]||'1 Punto';
+function awardPoints(team,pts,reason){
+  const g=gameState;
+  g.scores[team]=Math.min(24,g.scores[team]+pts);
+  const names=g.players.filter(p=>p.team===team).map(p=>p.name).join(' y ');
+  addLog(`+${pts} pts para ${names} (${reason}).`);
+  if(g.scores[team]>=24){g.matchWinner=team;g.handOver=true;}
+}
+function nextOpp(from){
+  const n=gameState.players.length,t=gameState.players[from].team;
+  for(let i=1;i<n;i++){const s=(from+i)%n;if(gameState.players[s].team!==t)return s;}
+  return(from+1)%n;
+}
+function sendAction(a){
+  document.querySelectorAll('#action-panel button').forEach(b=>b.disabled=true);
+  if(isHost)processPlayerAction(ME,a);
+  else if(hostConn&&hostConn.open)hostConn.send({type:'ACTION',action:a});
+}
+
+// ===== ACCIONES =====
+const faltaPts=g=>Math.max(1,24-Math.max(g.scores[0],g.scores[1])); // la falta es la del equipo que va ganando
+function awardFlor(seat,pts,reason){
+  const g=gameState,team=g.players[seat].team;
+  awardPoints(team,pts,reason);
+  if(g.matchWinner===null&&hasReservada(g.initialHands[seat],g.viraCard,g.ruleMode)){
+    awardPoints(team,1,'Reservada: envite asegurado');g.reservadaTeam=team;
+  }
+}
+function awardTruco(team,pts,reason){
+  const g=gameState;
+  awardPoints(team,pts,reason);
+  if(g.matchWinner===null&&g.reservadaTeam!==null&&g.reservadaTeam!==team)awardPoints(g.reservadaTeam,1,'Reservada: truco asegurado');
+}
+const canEnvido=(g,seat,primero)=>canEnvFlor(g,seat)&&!g.envidoResolved&&!g.florResolved&&!g.trucoCallers.includes(seat)&&(primero||!g.trucoCalled);
+// Si el Perico ya está en mesa (jugado por el equipo que ganó la 1ª baza) no valen más cantos
+const betsLocked=g=>g.currentBaza>=1&&g.playedCards.some(e=>getSpecialTag(e.card,g.viraCard,g.ruleMode)==='PERICO'&&g.bazaResults[0]===g.players[e.seat].team);
+
+function resolveCall(call){
+  const g=gameState;
+  g.pendingCall=null;
+  if(g.matchWinner===null){
+    if(g.suspended){g.pendingCall=g.suspended;g.suspended=null;} // vuelve el truco que quedó esperando
+    else g.turnIndex=call.returnTurn;
+  }
+  update();
+}
+function processPlayerAction(seat,action){
+  const g=gameState;
+  if(!g||g.handOver||g.matchWinner!==null||g.locked)return;
+  const player=g.players[seat],team=player.team,oppTeam=1-team,T=action.type;
+  const iHaveFlor=hasFlor(g.initialHands[seat],g.viraCard,g.ruleMode);
+
+  if(g.pendingCall){
+    const call=g.pendingCall;
+    if(seat!==call.targetSeat)return;
+    const base={fromSeat:seat,fromTeam:team,targetSeat:call.fromSeat,returnTurn:call.returnTurn};
+
+    if(call.type==='FLOR'){
+      if(T==='FLOR_CHICA'&&iHaveFlor){
+        setSpeech(seat,'¡Mi flor es chica!');addLog(`${player.name} dice "¡Mi flor es chica!" (cobra la flor más alta).`);
+        return resolveFlorShowdown(call,3);
+      }
+      if(T==='FLOR_ENVIDO'&&iHaveFlor){
+        setSpeech(seat,'¡Flor envido!');addLog(`${player.name} canta "¡Flor envido!" (5 pts).`);
+        g.pendingCall={type:'FLOR_ENVIDO',...base};return update();
+      }
+      if(T==='FLOR_FALTA'&&iHaveFlor){
+        setSpeech(seat,'¡Quiero y la Falta!');addLog(`${player.name} sube la Flor a "¡Quiero y la Falta!"`);
+        g.pendingCall={type:'FLOR_FALTA',...base};return update();
+      }
+      if(T==='FLOR_OK'&&!iHaveFlor){
+        setSpeech(seat,'¡Buena tu Flor!');awardFlor(call.fromSeat,3,'Flor');
+        g.florResolved=g.envidoResolved=true;return resolveCall(call);
+      }
+      return;
+    }
+    if(call.type==='FLOR_ENVIDO'||call.type==='FLOR_FALTA'){
+      if(T==='NO_QUIERO'){
+        setSpeech(seat,'¡No quiero!');awardFlor(call.fromSeat,3,'Flor (disputa no querida)');
+        g.florResolved=g.envidoResolved=true;return resolveCall(call);
+      }
+      if(T==='QUIERO_FLOR_DISPUTE'){setSpeech(seat,'¡Quiero!');return resolveFlorShowdown(call,call.type==='FLOR_FALTA'?faltaPts(g):5);}
+      if(T==='FLOR_FALTA'&&call.type==='FLOR_ENVIDO'){
+        setSpeech(seat,'¡Quiero y la Falta!');addLog(`${player.name} sube a "¡Quiero y la Falta!"`);
+        g.pendingCall={type:'FLOR_FALTA',...base};return update();
+      }
+      return;
+    }
+    if(call.type==='ENVIDO'){
+      if(T==='CALL_FLOR_VS_ENVIDO'){
+        if(!iHaveFlor||g.florResolved||g.currentBaza!==0)return;
+        setSpeech(seat,'¡Flor!');addLog(`${player.name} responde con "¡Flor!" (la Flor anula el envido).`);
+        g.pendingCall={type:'FLOR',fromSeat:seat,fromTeam:team,targetSeat:call.fromSeat,returnTurn:call.returnTurn};
+        return update();
+      }
+      if(T==='NO_QUIERO'){
+        setSpeech(seat,'¡No quiero!');awardPoints(call.fromTeam,call.refusePoints,'Envido no querido');
+        g.envidoResolved=true;return resolveCall(call);
+      }
+      if(T==='QUIERO'){setSpeech(seat,'¡Quiero!');return resolveEnvidoShowdown(call);}
+      if((T==='QUIERO_Y_ENVIDO'&&call.level===1)||(T==='QUIERO_Y_MAS'&&call.level<3&&Number.isInteger(action.extra)&&action.extra>=2&&action.extra<=10)){
+        const extra=T==='QUIERO_Y_ENVIDO'?2:action.extra;
+        const total=Math.min(24,call.acceptPoints+extra);
+        setSpeech(seat,`¡Quiero y ${extra} más!`);addLog(`${player.name} responde "¡Quiero y ${extra} más!" (${total} pts en juego).`);
+        g.pendingCall={type:'ENVIDO',level:2,...base,acceptPoints:total,refusePoints:call.acceptPoints};
+        return update();
+      }
+      if(T==='QUIERO_Y_LA_FALTA'&&call.level<3){
+        setSpeech(seat,'¡Quiero y la Falta!');addLog(`${player.name} canta "¡Quiero y la Falta!"`);
+        g.pendingCall={type:'ENVIDO',level:3,...base,acceptPoints:24,refusePoints:call.acceptPoints};
+        return update();
+      }
+      return;
+    }
+    if(call.type==='TRUCO'){
+      if(T==='NO_QUIERO'){
+        setSpeech(seat,'¡No quiero!');
+        awardTruco(call.fromTeam,trucoPts(call.prevLevel),`${trucoName(call.newLevel)} no querido`);
+        return endHand();
+      }
+      if(T==='QUIERO'){
+        setSpeech(seat,'¡Quiero!');g.trucoLevel=call.newLevel;g.trucoOwnerTeam=team;
+        addLog(`${player.name} dice "¡Quiero!" (${trucoName(call.newLevel)} aceptado).`);
+        return resolveCall(call);
+      }
+      if(T==='RAISE_TRUCO'&&call.newLevel+1<=4){
+        const nl=call.newLevel+1;
+        g.trucoCalled=true;
+        if(!g.trucoCallers.includes(seat))g.trucoCallers.push(seat);
+        setSpeech(seat,trucoName(nl));addLog(`${player.name} sube a ${trucoName(nl)}!`);
+        g.pendingCall={type:'TRUCO',prevLevel:call.newLevel,newLevel:nl,...base};return update();
+      }
+      // Envido / Flor "primero": se pueden cantar antes de contestar el truco
+      if(T==='CALL_ENVIDO_FIRST'&&canEnvido(g,seat,true)){
+        setSpeech(seat,'¡Envido primero!');addLog(`${player.name} canta "¡Envido!" antes de contestar el truco.`);
+        g.suspended=call;
+        g.pendingCall={type:'ENVIDO',level:1,fromSeat:seat,fromTeam:team,targetSeat:call.fromSeat,returnTurn:call.returnTurn,acceptPoints:2,refusePoints:1};
+        return update();
+      }
+      if(T==='CALL_FLOR_FIRST'&&iHaveFlor&&!g.florResolved&&g.currentBaza===0){
+        setSpeech(seat,'¡Flor primero!');addLog(`${player.name} canta "¡Flor!" antes de contestar el truco.`);
+        g.suspended=call;
+        g.pendingCall={type:'FLOR',fromSeat:seat,fromTeam:team,targetSeat:call.fromSeat,returnTurn:call.returnTurn};
+        return update();
+      }
+    }
+    return;
+  }
+
+  if(seat!==g.turnIndex)return;
+
+  if(T==='CALL_FLOR'&&canEnvFlor(g,seat)&&!g.florResolved&&iHaveFlor&&!g.trucoCalled){
+    setSpeech(seat,'¡Flor!');addLog(`${player.name} canta "¡Flor!"`);
+    g.pendingCall={type:'FLOR',fromSeat:seat,fromTeam:team,targetSeat:nextOpp(seat),returnTurn:seat};return update();
+  }
+  if((T==='CALL_ENVIDO'||T==='CALL_FALTA_DIRECT')&&canEnvido(g,seat)){
+    const f=T==='CALL_FALTA_DIRECT';
+    setSpeech(seat,f?'¡La Falta!':'¡Envido!');addLog(`${player.name} canta ${f?'"¡La Falta!"':'"¡Envido!"'}`);
+    g.pendingCall={type:'ENVIDO',level:f?3:1,fromSeat:seat,fromTeam:team,targetSeat:nextOpp(seat),returnTurn:seat,acceptPoints:f?24:2,refusePoints:1};return update();
+  }
+  if(T==='CALL_TRUCO'){
+    const nl=g.trucoLevel+1;
+    if(nl>4||(g.trucoLevel>0&&g.trucoOwnerTeam!==team)||betsLocked(g))return;
+    g.trucoCalled=true;
+    if(!g.trucoCallers.includes(seat))g.trucoCallers.push(seat);
+    setSpeech(seat,trucoName(nl));addLog(`${player.name} canta ${trucoName(nl)}`);
+    g.pendingCall={type:'TRUCO',prevLevel:g.trucoLevel,newLevel:nl,fromSeat:seat,fromTeam:team,targetSeat:nextOpp(seat),returnTurn:seat};return update();
+  }
+  if(T==='PLAY_CARD'){
+    const i=action.cardIndex;
+    if(!Number.isInteger(i)||i<0||i>=g.hands[seat].length)return;
+    const[card]=g.hands[seat].splice(i,1);
+    g.playedCards.push({seat,card});g.firstCardPlayed=true;
+    addLog(`${player.name} juega ${card.rank} de ${card.suit}.`);
+    if(g.playedCards.length<g.players.length){g.turnIndex=(seat+1)%g.players.length;update();}
+    else evaluateBaza();
+  }
+}
+
+function showdown(valueFn,qualifies){
+  const g=gameState,n=g.players.length,best=[-1,-1],bs=[-1,-1];
+  g.players.forEach((p,i)=>{
+    if(!qualifies(i))return;
+    const v=valueFn(g.initialHands[i]);
+    if(v>best[p.team]){best[p.team]=v;bs[p.team]=i;}
+  });
+  const d=t=>bs[t]<0?99:(bs[t]-g.manoIndex+n)%n;
+  const win=best[0]>best[1]?0:best[1]>best[0]?1:(d(0)<=d(1)?0:1); // empate: gana el más cercano al mano
+  return{best,win,seat:bs[win]};
+}
+function resolveEnvidoShowdown(call){
+  const g=gameState;
+  const{best,win}=showdown(h=>calculateEnvidoPoints(h,g.viraCard,g.ruleMode),()=>true);
+  const nm=t=>g.players.filter(p=>p.team===t).map(p=>p.name).join(' y ');
+  addLog(`Envido: ${nm(0)} (${best[0]}) vs ${nm(1)} (${best[1]}).`);
+  awardPoints(win,call.level===3?faltaPts(g):call.acceptPoints,call.level===3?'La Falta':'Envido');
+  g.envidoResolved=true;resolveCall(call);
+}
+function resolveFlorShowdown(call,pts){
+  const g=gameState;
+  const{best,win,seat}=showdown(h=>calculateFlorPoints(h,g.viraCard,g.ruleMode),i=>hasFlor(g.initialHands[i],g.viraCard,g.ruleMode));
+  const nm=t=>g.players.filter(p=>p.team===t).map(p=>p.name).join(' y ');
+  addLog(`Disputa de Flor: ${nm(0)} (${best[0]}) vs ${nm(1)} (${best[1]}).`);
+  awardFlor(seat>=0?seat:call.fromSeat,pts,pts===3?'Flor':'Flor en disputa');
+  g.florResolved=g.envidoResolved=true;resolveCall(call);
+}
+function evaluateBaza(){
+  const g=gameState;
+  let max=-1,win=[];
+  for(const e of g.playedCards){
+    const p=getCardPower(e.card,g.viraCard,g.ruleMode);
+    if(p>max){max=p;win=[e];}else if(p===max)win.push(e);
+  }
+  g.bazaHistory.push(g.playedCards.map(e=>({seat:e.seat,card:e.card})));
+  let next=g.manoIndex;
+  if(new Set(win.map(e=>g.players[e.seat].team)).size===1){
+    const w=win[0].seat;
+    g.bazaResults.push(g.players[w].team);next=w;
+    addLog(`Baza ${g.currentBaza+1} ganada por ${g.players[w].name}.`);
+  }else{g.bazaResults.push('tie');addLog(`Baza ${g.currentBaza+1} empardada.`);}
+  g.locked=true;
+  update();
+  setTimeout(()=>{
+    if(!gameState||gameState!==g||g.handOver)return;
+    g.locked=false;
+    const w=checkHandWinner(g.bazaResults);
+    if(w!==null){awardTruco(w,trucoPts(g.trucoLevel),trucoName(g.trucoLevel));endHand();}
+    else{g.currentBaza++;g.playedCards=[];g.turnIndex=next;update();}
+  },1150);
+}
+function secondBazaWinner(){
+  const g=gameState,best=[-1,-1];
+  (g.bazaHistory[1]||[]).forEach(e=>{const p=getCardPower(e.card,g.viraCard,g.ruleMode),t=g.players[e.seat].team;if(p>best[t])best[t]=p;});
+  return best[0]>best[1]?0:best[1]>best[0]?1:g.players[g.manoIndex].team;
+}
+function checkHandWinner(r){
+  const t0=r.filter(x=>x===0).length,t1=r.filter(x=>x===1).length;
+  if(t0===2)return 0;if(t1===2)return 1;
+  if(r.length>=2){
+    if(r[0]==='tie'&&r[1]!=='tie')return r[1];   // empardó la 1ª: decide la 2ª
+    if(r[0]!=='tie'&&r[1]==='tie')return r[0];   // empardó la 2ª: gana quien ganó la 1ª
+  }
+  if(r.length===3){
+    if(r[0]!=='tie')return r[0];                  // empardó la 3ª: gana quien ganó la 1ª
+    if(r[2]!=='tie')return r[2];                  // 1ª y 2ª pardas: decide la 3ª
+    return secondBazaWinner();                    // todo pardo: la mejor carta de la 2ª
+  }
+  return null;
+}
+function endHand(){
+  const g=gameState;
+  g.handOver=true;g.pendingCall=null;update();
+  if(g.matchWinner===null){
+    setTimeout(()=>{
+      if(gameState!==g)return;
+      g.manoIndex=(g.manoIndex+1)%g.players.length;startNewHand();
+    },1800);
+  }
+}
+
+// ===== BOTS =====
+function scheduleBot(){
+  clearTimeout(botTimer);
+  const g=gameState;
+  if(!isHost||!g||g.handOver||g.matchWinner!==null||g.locked)return;
+  const seat=g.pendingCall?g.pendingCall.targetSeat:g.turnIndex;
+  if(!g.players[seat]||!g.players[seat].isBot)return;
+  botTimer=setTimeout(()=>runBot(seat),950);
+}
+function runBot(seat){
+  const g=gameState;
+  if(!g||g.handOver||g.locked)return;
+  const act=(t,extra)=>processPlayerAction(seat,Object.assign({type:t},extra||{}));
+  const hand=g.hands[seat],init=g.initialHands[seat],v=g.viraCard,m=g.ruleMode;
+  const env=calculateEnvidoPoints(init,v,m),flor=hasFlor(init,v,m),fp=flor?calculateFlorPoints(init,v,m):0;
+  const maxP=hand.reduce((a,c)=>Math.max(a,getCardPower(c,v,m)),0);
+
+  if(g.pendingCall){
+    const c=g.pendingCall;
+    if(c.type==='FLOR')return act(flor?(fp>=32?'FLOR_ENVIDO':'FLOR_CHICA'):'FLOR_OK');
+    if(c.type==='FLOR_ENVIDO'||c.type==='FLOR_FALTA')return act(fp>=33?'QUIERO_FLOR_DISPUTE':'NO_QUIERO');
+    if(c.type==='ENVIDO'){
+      if(flor&&!g.florResolved&&g.currentBaza===0)return act('CALL_FLOR_VS_ENVIDO');
+      if(c.level===3)return act(env>=29?'QUIERO':'NO_QUIERO');
+      if(env>=29&&c.level===1)return act('QUIERO_Y_ENVIDO');
+      return act(env>=25?'QUIERO':'NO_QUIERO');
+    }
+    if(c.type==='TRUCO'){
+      if(flor&&!g.florResolved&&g.currentBaza===0)return act('CALL_FLOR_FIRST');
+      if(env>=27&&canEnvido(g,seat,true))return act('CALL_ENVIDO_FIRST');
+      if(maxP>=93&&c.newLevel<3)return act('RAISE_TRUCO');
+      return act(maxP>=88||Math.random()<.25?'QUIERO':'NO_QUIERO');
+    }
+  }
+  if(canEnvFlor(g,seat)&&!g.florResolved&&flor&&!g.trucoCalled)return act('CALL_FLOR');
+  if(canEnvido(g,seat)&&env>=26)return act('CALL_ENVIDO');
+  if(g.trucoLevel===0&&maxP>=92&&!betsLocked(g)&&Math.random()<.55)return act('CALL_TRUCO');
+
+  const pw=c=>getCardPower(c,v,m);
+  let idx=0;
+  if(g.playedCards.length>0){
+    const table=Math.max(...g.playedCards.map(e=>pw(e.card)));
+    let win=-1,low=999;
+    hand.forEach((c,i)=>{const p=pw(c);if(p>table&&p<low){low=p;win=i;}});
+    if(win!==-1)idx=win;
+    else hand.forEach((c,i)=>{if(pw(c)<pw(hand[idx]))idx=i;});
+  }else{
+    hand.forEach((c,i)=>{if(pw(c)>pw(hand[idx]))idx=i;});
+  }
+  processPlayerAction(seat,{type:'PLAY_CARD',cardIndex:idx});
+}
+
+// ===== RENDER =====
+function update(){renderGame();syncToGuests();scheduleBot();saveHost();}
+const SUIT_COLOR={espadas:'#1e4f9c',bastos:'#2f6b1f',oros:'#a87408',copas:'#b3261e'};
+const SUIT_TINT={espadas:'#dbe7f7',bastos:'#e0efd2',oros:'#fbefc4',copas:'#f8d9d5'};
+const PIPS={
+  1:[[50,75]],2:[[50,42],[50,108]],3:[[50,38],[50,75],[50,112]],
+  4:[[30,42],[70,42],[30,108],[70,108]],
+  5:[[30,42],[70,42],[50,75],[30,108],[70,108]],
+  6:[[30,42],[70,42],[30,75],[70,75],[30,108],[70,108]],
+  7:[[30,42],[70,42],[30,75],[70,75],[30,108],[70,108],[50,58]]
+};
+function suitSVG(suit,x,y,s,rot=0){
+  const t=`transform="translate(${x} ${y})${rot?` rotate(${rot})`:''}"`;
+  if(suit==='oros')return `<g ${t}><circle r="${s}" fill="#f6c230" stroke="#8a5a00" stroke-width="1.5"/><circle r="${s*.62}" fill="none" stroke="#8a5a00" stroke-width="1.2"/><circle r="${s*.22}" fill="#c98a00"/></g>`;
+  if(suit==='copas')return `<g ${t} stroke="#6e1410" stroke-width="1.2"><path d="M${-s} ${-s*.7}Q${-s} ${s*.35} 0 ${s*.4}Q${s} ${s*.35} ${s} ${-s*.7}Z" fill="#d23a2f"/><rect x="${-s*.12}" y="${s*.4}" width="${s*.24}" height="${s*.4}" fill="#e6b422"/><ellipse cx="0" cy="${s*.85}" rx="${s*.5}" ry="${s*.15}" fill="#e6b422"/><rect x="${-s}" y="${-s*.82}" width="${s*2}" height="${s*.16}" fill="#e6b422"/></g>`;
+  if(suit==='espadas')return `<g ${t} stroke="#10284f" stroke-width="1.2"><path d="M0 ${-s}L${s*.22} ${-s*.7}V${s*.45}H${-s*.22}V${-s*.7}Z" fill="#cfd8e6"/><rect x="${-s*.55}" y="${s*.45}" width="${s*1.1}" height="${s*.15}" fill="#e6b422"/><rect x="${-s*.09}" y="${s*.6}" width="${s*.18}" height="${s*.4}" fill="#1e4f9c"/><circle cy="${s*1.02}" r="${s*.13}" fill="#e6b422"/></g>`;
+  return `<g ${t} stroke="#2a3d12" stroke-width="1.2"><path d="M${-s*.18} ${s}L${-s*.3} ${-s*.55}Q0 ${-s*1.15} ${s*.3} ${-s*.55}L${s*.18} ${s}Z" fill="#4f8a2b"/><circle cx="${-s*.3}" cy="${-s*.1}" r="${s*.18}" fill="#7bb13c"/><circle cx="${s*.3}" cy="${s*.25}" r="${s*.18}" fill="#7bb13c"/><circle cx="${-s*.28}" cy="${s*.55}" r="${s*.16}" fill="#7bb13c"/></g>`;
+}
+const CROSS={
+  2:[[50,75,-24,34],[50,75,24,34]],
+  3:[[50,75,-24,34],[50,75,24,34],[50,75,0,34]],
+  4:[[50,48,-24,24],[50,48,24,24],[50,104,-24,24],[50,104,24,24]],
+  5:[[34,48,-14,22],[66,48,14,22],[50,76,0,22],[34,104,-14,22],[66,104,14,22]],
+  6:[[34,42,-12,18],[66,42,12,18],[34,75,-12,18],[66,75,12,18],[34,108,-12,18],[66,108,12,18]],
+  7:[[34,42,-12,18],[66,42,12,18],[34,75,-12,18],[66,75,12,18],[34,108,-12,18],[66,108,12,18],[50,58,0,18]]
+};
+// "pintas": oros sin cortes, copas 1, espadas 2, bastos 3 (como en la baraja real)
+function frameSVG(suit){
+  const g={oros:0,copas:1,espadas:2,bastos:3}[suit],x0=5,x1=95,y0=5,y1=145,gw=7;
+  const edge=y=>{let d='',a=x0;for(let i=1;i<=g;i++){const c=x0+(x1-x0)*i/(g+1);d+=`M${a} ${y}H${c-gw/2}`;a=c+gw/2;}return d+`M${a} ${y}H${x1}`;};
+  return `<path d="M${x0} ${y0}V${y1}M${x1} ${y0}V${y1}${edge(y0)}${edge(y1)}" fill="none" stroke="#b08d57" stroke-width="1.6"/>`;
+}
+function figureSVG(rank,suit){
+  const c=SUIT_COLOR[suit],skin='#f2c9a0',st='stroke="#3a2a14" stroke-width="1"';
+  let f='';
+  if(rank===12){
+    f=`<path d="M28 126L34 78H66L72 126Z" fill="${c}" ${st}/><circle cx="50" cy="64" r="11" fill="${skin}" ${st}/><path d="M40 68Q50 88 60 68Z" fill="#6b4a2b"/><polygon points="38,56 40,40 45,48 50,38 55,48 60,40 62,56" fill="#f0b400" ${st}/>`;
+  }else if(rank===11){
+    f=`<g ${st}><path d="M30 108V124M38 108V124M52 108V124M60 108V124" stroke="#6b4423" stroke-width="4" fill="none"/><ellipse cx="44" cy="100" rx="22" ry="12" fill="#8b5a2b"/><polygon points="58,94 68,68 78,72 70,102" fill="#8b5a2b"/><polygon points="66,68 82,76 80,84 68,80" fill="#8b5a2b"/><rect x="36" y="68" width="16" height="26" rx="3" fill="${c}"/><circle cx="44" cy="60" r="8" fill="${skin}"/><rect x="34" y="48" width="20" height="6" rx="2" fill="${c}"/></g>`;
+  }else{
+    f=`<path d="M34 126L38 80H62L66 126Z" fill="${c}" ${st}/><circle cx="50" cy="68" r="10" fill="${skin}" ${st}/><path d="M36 64Q50 40 64 64Z" fill="${c}" ${st}/><path d="M60 52Q72 40 74 52" fill="none" stroke="#f0b400" stroke-width="2.5"/>`;
+  }
+  if(rank===11&&(suit==='copas'||suit==='oros'))f=`<g transform="translate(100 0) scale(-1 1)">${f}</g>`; // caballos de copas y oros miran a la izquierda
+  return `<rect x="14" y="24" width="72" height="102" rx="4" fill="${SUIT_TINT[suit]}" stroke="#b08d57" stroke-width="1"/>${f}${suitSVG(suit,24,36,7)}`;
+}
+function cardHTML(card,playable=false,idx=0,noBadge=false){
+  const tag=noBadge?null:getSpecialTag(card,gameState.viraCard,gameState.ruleMode);
+  const click=playable?`onclick="sendAction({type:'PLAY_CARD',cardIndex:${idx}})"`:'';
+  const badge=tag?`<span class="badge-special uppercase ${tag.includes('PERIC')?'bg-amber-400 text-slate-950':'bg-slate-900 text-amber-300'}">${tag}</span>`:'';
+  const r=card.rank,col=SUIT_COLOR[card.suit];
+  const cross=(card.suit==='espadas'||card.suit==='bastos')&&r>=2&&r<=7;
+  const art=r>=10?figureSVG(r,card.suit):cross?CROSS[r].map(([x,y,a,z])=>suitSVG(card.suit,x,y,z,a)).join(''):PIPS[r].map(([x,y])=>suitSVG(card.suit,x,y,r===1?26:r<=3?15:13)).join('');
+  const num=(x,y,a)=>`<text x="${x}" y="${y}" ${a} font-size="15" font-weight="800" fill="${col}" font-family="Inter,sans-serif">${r}</text>`;
+  return `<div ${click} class="playing-card face ${playable?'playable':''}">${badge}<svg viewBox="0 0 100 150" class="w-full h-full block" aria-label="${r} de ${card.suit}">${frameSVG(card.suit)}${art}${num(8,19,'')}${num(92,142,'text-anchor="end"')}</svg></div>`;
+}
+const backHTML=small=>`<div class="playing-card card-back ${small?'!w-12 !h-16':'!w-14 !h-20 sm:!w-16 sm:!h-24'}"></div>`;
+
+function renderGame(){
+  const g=gameState;if(!g)return;
+  const n=g.players.length,myTeam=g.players[ME].team,opp=1-myTeam;
+  $('team0-label').textContent=n===2?g.players[ME].name:'Nosotros';
+  $('team1-label').textContent=n===2?g.players[(ME+1)%2].name:'Ellos';
+  $('team0-score').textContent=g.scores[myTeam];
+  $('team1-score').textContent=g.scores[opp];
+  $('team0-phase').textContent=g.scores[myTeam]>12?'Buenas':'Malas';
+  $('team1-phase').textContent=g.scores[opp]>12?'Buenas':'Malas';
+  $('truco-stake-title').textContent=g.trucoLevel===0?'Mano en juego':'Truco en juego';
+  $('truco-stake-label').textContent=g.trucoLevel===0?'1 Punto (sin truco)':trucoName(g.trucoLevel);
+  $('baza-dots').innerHTML=[0,1,2].map(i=>{
+    const r=g.bazaResults[i];let c='bg-slate-700 border-slate-500';
+    if(r===myTeam)c='bg-emerald-400 border-white';else if(r===opp)c='bg-rose-500 border-white';else if(r==='tie')c='bg-amber-400 border-white';
+    return `<span class="w-3.5 h-3.5 rounded-full border ${c}"></span>`;
+  }).join('');
+
+  const seatMap=n===2?{bottom:ME,top:(ME+1)%2}:{bottom:ME,right:(ME+1)%4,top:(ME+2)%4,left:(ME+3)%4};
+  ['left','right'].forEach(p=>{$('seat-'+p).classList.toggle('hidden',n===2);$('seat-'+p).classList.toggle('flex',n===4);});
+  const canPlay=!g.locked&&!g.handOver&&!g.pendingCall&&g.turnIndex===ME;
+  // Quien debe actuar ahora: quien responde un canto pendiente, o a quien le toca jugar
+  const activeSeat=(!g.locked&&!g.handOver&&g.matchWinner===null)
+    ?(g.pendingCall?g.pendingCall.targetSeat:g.turnIndex):-1;
+
+  Object.entries(seatMap).forEach(([pos,si])=>{
+    $('name-'+pos).textContent=g.players[si].name;
+    $('role-'+pos).classList.toggle('hidden',si!==g.manoIndex);
+    const isActive=si===activeSeat,isMe=si===ME;
+    $('name-'+pos).classList.toggle('turn-highlight',isActive&&!isMe);
+    $('name-'+pos).classList.toggle('turn-highlight-me',isActive&&isMe);
+    const pill=$('turn-'+pos);
+    pill.classList.toggle('hidden',!isActive);
+    pill.classList.toggle('turn-pill-me',isActive&&isMe);
+    pill.textContent=isMe?'▶ TU TURNO':'▶ TURNO';
+    $('hand-'+pos).classList.toggle('turn-hand',isActive&&!isMe);
+    $('hand-'+pos).classList.toggle('turn-hand-me',isActive&&isMe);
+    const sp=g.speeches[si],el=$('speech-'+pos);
+    if(sp&&Date.now()-sp.time<4000){el.textContent=sp.text;el.classList.remove('hidden');}else el.classList.add('hidden');
+    $('hand-'+pos).innerHTML=pos==='bottom'
+      ?g.hands[si].map((c,i)=>cardHTML(c,canPlay,i)).join('')
+      :g.hands[si].map(()=>backHTML(pos!=='top')).join('');
+  });
+
+  const mi=g.initialHands[ME];
+  $('my-envido-hint').textContent=(g.envidoResolved||g.florResolved)?''
+    :hasFlor(mi,g.viraCard,g.ruleMode)
+    ?`🌸 ¡Tienes Flor! (${calculateFlorPoints(mi,g.viraCard,g.ruleMode)} pts)`
+    :`Envido: ${calculateEnvidoPoints(mi,g.viraCard,g.ruleMode)} pts`;
+  $('my-envido-hint').classList.toggle('hidden',!$('my-envido-hint').textContent);
+
+  const showEl=(el,on)=>{el.classList.toggle('hidden',!on);el.classList.toggle('flex',on);};
+  const viraOn=g.ruleMode==='vira'&&!!g.viraCard;
+  if(viraOn&&g.handNo!==introHand){introHand=g.handNo;introUntil=Date.now()+2600;setTimeout(()=>{if(gameState)renderGame();},2700);}
+  const intro=viraOn&&Date.now()<introUntil;
+  showEl($('vira-intro'),intro);
+  showEl($('vira-corner'),viraOn&&!intro);
+  if(viraOn){
+    const h=cardHTML(g.viraCard,false,0,true);
+    $('vira-intro-card').innerHTML=h;$('vira-corner-card').innerHTML=h;
+    const nm={espadas:'Espadas',bastos:'Bastos',oros:'Oros',copas:'Copas'}[g.viraCard.suit],pz=piezas(g.viraCard),rn=r=>({10:'Sota',11:'Caballo',12:'Rey'})[r];
+    $('vira-hint').textContent=`Perico: ${rn(pz.perico)} de ${nm} • Perica: ${rn(pz.perica)} de ${nm}`;
+  }
+
+  $('center-cards').innerHTML=g.playedCards.map(e=>`<div class="flex flex-col items-center gap-1">${cardHTML(e.card)}<span class="text-[10px] font-bold bg-black/60 px-2 py-0.5 rounded-full text-slate-200">${esc(g.players[e.seat].name)}</span></div>`).join('');
+
+  $('status-banner').textContent=g.matchWinner!==null?'Partida terminada'
+    :g.handOver?'Mano terminada'
+    :g.locked?'Resolviendo la baza…'
+    :g.pendingCall?`${g.players[g.pendingCall.fromSeat].name} cantó • Esperando respuesta de ${g.players[g.pendingCall.targetSeat].name}...`
+    :g.turnIndex===ME?'¡Es tu turno! Juega una carta o canta'
+    :`Turno de ${g.players[g.turnIndex].name}...`;
+
+  renderButtons();
+  $('game-log').innerHTML=g.logs.map(l=>`<div>• ${esc(l)}</div>`).join('');
+
+  if(g.matchWinner!==null){
+    $('winner-title').textContent=g.matchWinner===myTeam?'¡Ganaste la Partida!':'Partida Finalizada';
+    $('winner-subtitle').textContent=`Marcador final: ${g.scores[myTeam]} - ${g.scores[opp]}`;
+    $('winner-modal').classList.remove('hidden');
+  }else $('winner-modal').classList.add('hidden');
+}
+const btn=(t,label,cls)=>`<button onclick="sendAction({type:'${t}'})" class="px-3.5 py-2 rounded-xl ${cls} font-extrabold text-xs">${label}</button>`;
+const G='bg-emerald-600 hover:bg-emerald-500',R='bg-rose-600 hover:bg-rose-500',A='bg-amber-500 hover:bg-amber-400 text-slate-950',P='bg-purple-600 hover:bg-purple-500',S='bg-sky-600 hover:bg-sky-500';
+
+function renderButtons(){
+  const g=gameState,panel=$('action-panel');
+  panel.innerHTML='';
+  if(g.locked||g.handOver||g.matchWinner!==null){
+    panel.innerHTML='<span class="text-xs text-slate-400">…</span>';return;
+  }
+  const myTeam=g.players[ME].team,flor=hasFlor(g.initialHands[ME],g.viraCard,g.ruleMode);
+  const c=g.pendingCall,PINK='bg-pink-600 hover:bg-pink-500';
+  const more=n=>`<button onclick="sendAction({type:'QUIERO_Y_MAS',extra:${n}})" class="px-3 py-2 rounded-xl ${A} font-extrabold text-xs">Quiero y ${n} más</button>`;
+
+  if(c&&c.targetSeat===ME){
+    let h='';
+    if(c.type==='FLOR'){
+      h=flor?btn('FLOR_CHICA','¡Mi flor es chica! (la más alta cobra 3)',R)+btn('FLOR_ENVIDO','¡Flor envido! (5 pts)',A)+btn('FLOR_FALTA','¡Quiero y la Falta!',P)
+            :btn('FLOR_OK','Aceptar Flor (+3 pts rival)',G);
+    }else if(c.type==='FLOR_ENVIDO'||c.type==='FLOR_FALTA'){
+      h=btn('QUIERO_FLOR_DISPUTE','¡Quiero!',G)+btn('NO_QUIERO','¡No quiero!',R)+(c.type==='FLOR_ENVIDO'?btn('FLOR_FALTA','¡Quiero y la Falta!',P):'');
+    }else if(c.type==='ENVIDO'){
+      h=btn('QUIERO','¡Quiero!',G)+btn('NO_QUIERO','¡No quiero!',R)
+       +(flor&&!g.florResolved&&g.currentBaza===0?btn('CALL_FLOR_VS_ENVIDO','🌸 ¡Flor! (anula el envido)',PINK):'')
+       +(c.level===1?btn('QUIERO_Y_ENVIDO','¡Quiero y Envido! (+2)',A):'')
+       +(c.level<3?more(3)+more(4)+more(5)+btn('QUIERO_Y_LA_FALTA','¡Quiero y la Falta!',P):'');
+    }else if(c.type==='TRUCO'){
+      h=btn('QUIERO','¡Quiero!',G)+btn('NO_QUIERO','¡No quiero!',R)
+       +(c.newLevel+1<=4?btn('RAISE_TRUCO',trucoName(c.newLevel+1),A):'')
+       +(canEnvido(g,ME,true)&&!flor?btn('CALL_ENVIDO_FIRST','¡Envido primero!',S):'')
+       +(flor&&!g.florResolved&&g.currentBaza===0?btn('CALL_FLOR_FIRST','🌸 ¡Flor primero!',PINK):'');
+    }
+    panel.innerHTML=h;return;
+  }
+
+  if(!c&&g.turnIndex===ME){
+    let h='';
+    if(canEnvFlor(g,ME)&&!g.florResolved&&flor&&!g.trucoCalled)h+=btn('CALL_FLOR','🌸 ¡Flor!',PINK);
+    if(canEnvido(g,ME)&&!flor)h+=btn('CALL_ENVIDO','¡Envido!',S)+btn('CALL_FALTA_DIRECT',`¡La Falta! (${faltaPts(g)} pts)`,P);
+    if(g.trucoLevel+1<=4&&(g.trucoLevel===0||g.trucoOwnerTeam===myTeam)&&!betsLocked(g))h+=btn('CALL_TRUCO',trucoName(g.trucoLevel+1),A);
+    panel.innerHTML=h||'<span class="text-xs text-slate-400">Juega una carta</span>';
+  }else{
+    panel.innerHTML='<span class="text-xs text-slate-400">…</span>';
+  }
+}
+
+// ===== ONLINE (PeerJS) — con reconexión automática =====
+const PEER_PREFIX='trucove-';
+// Servidores TURN de respaldo (TCP/TLS 443) para redes restrictivas donde el P2P directo/UDP falla
+const PEER_CONFIG={config:{iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443'],username:'openrelayproject',credential:'openrelayproject'}
+]}};
+const newCode=()=>Math.random().toString(36).substring(2,7).toUpperCase();
+const targetCount=()=>lastMode==='1v1'?2:4;
+const modeLabel=()=>`Modo ${lastMode.toUpperCase()} • ${selectedRuleMode==='vira'?'Con Vira (Perico/Perica)':'Tradicional'}`;
+const store={
+  get(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+  del(k){try{localStorage.removeItem(k);}catch(e){}}
+};
+const TOKEN=(()=>{let t=store.get('truco-token');if(!t){t=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('truco-token',t);}return t;})();
+let roomCode=null,joinCode=null,reconTimer=null,guestBusy=false,guestEverJoined=false,guestRetrying=false;
+const FRESH=3*3600*1000;
+
+// El anfitrión guarda su sala: si el navegador cierra la página al salir a WhatsApp, se recupera con el mismo código
+function saveHost(){
+  if(!isHost||!roomCode||!peer)return;
+  store.set('truco-host',{code:roomCode,mode:lastMode,ruleMode:selectedRuleMode,players:onlinePlayers,game:gameState,ts:Date.now()});
+}
+window.addEventListener('pagehide',saveHost);
+
+function resumeNet(){
+  if(isHost&&roomCode&&peer){
+    if(peer.destroyed)startHostPeer(0);
+    else if(peer.disconnected)hostReconnect(peer,0);
+  }else if(!isHost&&joinCode&&!guestBusy&&!guestRetrying&&(!hostConn||!hostConn.open)){
+    guestJoin(0);
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveHost();else resumeNet();});
+window.addEventListener('pageshow',resumeNet);
+window.addEventListener('online',resumeNet);
+setInterval(resumeNet,5000);
+
+window.addEventListener('DOMContentLoaded',()=>{
+  const room=(new URLSearchParams(location.search).get('room')||'').replace(/^TV-/i,'').toUpperCase();
+  const sh=store.get('truco-host');
+  // Si el enlace es de mi propia sala, vuelvo como anfitrión
+  if(sh&&Date.now()-sh.ts<FRESH&&(!room||room===sh.code)){
+    toast('Recuperando tu sala…');createOnlineRoom(null,sh);return;
+  }
+  if(room){$('join-code-input').value=room;joinOnlineRoom();return;}
+  const sg=store.get('truco-guest');
+  if(sg&&Date.now()-sg.ts<FRESH){
+    $('join-code-input').value=sg.code;toast('Volviendo a tu sala…');joinOnlineRoom();
+  }
+});
+
+// ---------- ANFITRIÓN ----------
+function createOnlineRoom(mode,restore){
+  if(peer){try{peer.destroy();}catch(e){}}
+  isHost=true;ME=0;gameState=null;introHand=-1;connections=[];
+  if(restore){
+    roomCode=restore.code;lastMode=restore.mode;selectedRuleMode=restore.ruleMode;onlinePlayers=restore.players||[];
+    if(restore.game){
+      gameState=restore.game;
+      // los invitados humanos quedan con un bot hasta que vuelvan a entrar
+      gameState.players.forEach(p=>{if(!p.isBot&&p.token&&p.token!=='host'){p.wasHuman=true;p.origName=p.name;p.isBot=true;p.name+=' (bot)';}});
+    }else onlinePlayers.forEach(p=>{if(p.token!=='host')p.away=true;});
+  }else{
+    lastMode=mode;roomCode=newCode();
+    onlinePlayers=[{id:'host',name:getPlayerName(),isBot:false,team:0,token:'host'}];
+  }
+  if(!gameState)showWaitingRoom(roomCode,true);
+  startHostPeer(0);
+}
+function startHostPeer(tries){
+  const p=new Peer(PEER_PREFIX+roomCode,PEER_CONFIG);peer=p;
+  p.on('open',()=>{
+    if(peer!==p)return;
+    if(gameState){
+      ['lobby-screen','waiting-room'].forEach(i=>$(i).classList.add('hidden'));
+      $('game-screen').classList.remove('hidden');$('btn-leave').classList.remove('hidden');
+      $('header-subtitle').textContent=`${gameState.mode.toUpperCase()} • ${gameState.ruleMode==='vira'?'Con Vira':'Tradicional'} • Online • 24 Pts`;
+      update();
+    }else{showWaitingRoom(roomCode,true);broadcastWaiting();}
+    saveHost();
+  });
+  p.on('connection',conn=>{
+    connections.push(conn);
+    conn.on('data',d=>hostOnData(conn,d));
+    conn.on('close',()=>hostOnClose(conn));
+  });
+  p.on('disconnected',()=>{if(peer===p)hostReconnect(p,0);});
+  p.on('error',err=>{
+    if(peer!==p)return;
+    if(err.type==='unavailable-id'){ // el servidor aún tiene el código viejo: reintentar con el MISMO código
+      if(tries<10){setTimeout(()=>{if(peer===p){try{p.destroy();}catch(e){}startHostPeer(tries+1);}},1500);return;}
+      toast('No se pudo recuperar el código. Crea una sala nueva.');return;
+    }
+    if(['network','server-error','socket-error','socket-closed'].includes(err.type)){hostReconnect(p,0);return;}
+    toast('Error de conexión: '+err.type);
+  });
+}
+function hostReconnect(p,n){
+  if(peer!==p||p.destroyed||!p.disconnected)return;
+  try{p.reconnect();}catch(e){}
+  clearTimeout(reconTimer);
+  reconTimer=setTimeout(()=>{
+    if(peer!==p||!p.disconnected)return;
+    if(n<5)hostReconnect(p,n+1);
+    else{try{p.destroy();}catch(e){}startHostPeer(0);} // reconstruye la sala con el mismo código
+  },2000);
+}
+function hostOnData(conn,d){
+  if(!d||typeof d!=='object')return;
+  if(d.type==='JOIN'){
+    const token=String(d.token||''),name=String(d.name||'Jugador').slice(0,16);
+    if(gameState){ // partida en curso: solo vuelve quien ya estaba sentado
+      const seat=token?gameState.players.findIndex(p=>p.token===token):-1;
+      if(seat<0)return conn.send({type:'ERROR',msg:'La partida ya comenzó.'});
+      const pl=gameState.players[seat];pl.id=conn.peer;
+      if(pl.isBot&&pl.wasHuman){pl.isBot=false;pl.name=pl.origName||pl.name;}
+      addLog(`${pl.name} volvió a la mesa.`);update();return;
+    }
+    const ex=token?onlinePlayers.find(p=>p.token===token):null;
+    if(ex){ex.id=conn.peer;ex.name=name;ex.away=false;broadcastWaiting();return;}
+    if(onlinePlayers.some(p=>p.id===conn.peer))return;
+    if(onlinePlayers.length>=targetCount())return conn.send({type:'ERROR',msg:'La sala está llena.'});
+    onlinePlayers.push({id:conn.peer,name,isBot:false,team:onlinePlayers.length%2,token});
+    broadcastWaiting();
+  }else if(d.type==='ACTION'&&gameState&&d.action&&typeof d.action.type==='string'){
+    const seat=gameState.players.findIndex(p=>p.id===conn.peer);
+    if(seat<0)return;
+    if(d.action.type==='PLAY_CARD'&&!Number.isInteger(d.action.cardIndex))return;
+    processPlayerAction(seat,d.action);
+  }
+}
+function hostOnClose(conn){
+  connections=connections.filter(c=>c!==conn);
+  if(gameState){
+    const seat=gameState.players.findIndex(p=>p.id===conn.peer);
+    if(seat>=0&&!gameState.players[seat].isBot){
+      const pl=gameState.players[seat];
+      addLog(`${pl.name} se desconectó. Un bot juega por él hasta que vuelva.`);
+      pl.wasHuman=true;pl.origName=pl.name;pl.isBot=true;pl.name+=' (bot)';
+      update();
+    }
+  }else{ // sala de espera: se le guarda el lugar 40 s
+    const pl=onlinePlayers.find(p=>p.id===conn.peer);
+    if(pl){
+      pl.away=true;broadcastWaiting();
+      setTimeout(()=>{
+        if(gameState||!pl.away)return;
+        onlinePlayers=onlinePlayers.filter(x=>x!==pl);
+        onlinePlayers.forEach((x,i)=>x.team=i%2);
+        broadcastWaiting();
+      },40000);
+    }
+  }
+}
+function broadcastWaiting(){
+  renderWaitingList();saveHost();
+  connections.forEach(c=>{if(c.open)c.send({type:'WAITING_UPDATE',players:onlinePlayers,mode:lastMode,ruleMode:selectedRuleMode});});
+}
+function renderWaitingList(){
+  const list=$('waiting-players-list');
+  let h=onlinePlayers.map(p=>`<li class="flex items-center justify-between bg-slate-800 px-3 py-2 rounded-lg"><span>👤 ${esc(p.name)}${p.away?' <em class="text-amber-300 text-xs">(reconectando…)</em>':''}</span><span class="text-xs font-bold ${p.team===0?'text-emerald-400':'text-rose-400'}">Equipo ${p.team+1}</span></li>`).join('');
+  for(let i=onlinePlayers.length;i<targetCount();i++)h+=`<li class="flex items-center justify-between bg-slate-800/50 px-3 py-2 rounded-lg text-slate-400"><span>🤖 Libre (se llena con bot)</span><span class="text-xs font-bold ${i%2===0?'text-emerald-400':'text-rose-400'}">Equipo ${i%2+1}</span></li>`;
+  list.innerHTML=h;
+  $('waiting-mode-label').textContent=$('waiting-mode-label').textContent.split(' • ')[0]+' • '+modeLabel();
+}
+function showWaitingRoom(code,hostFlag){
+  $('lobby-screen').classList.add('hidden');
+  $('waiting-room').classList.remove('hidden');
+  $('btn-leave').classList.remove('hidden');
+  $('share-link-input').value=`${location.origin}${location.pathname}?room=${code}`;
+  $('waiting-mode-label').textContent='Código: '+code+' • '+modeLabel();
+  $('host-controls').classList.toggle('hidden',!hostFlag);
+  $('guest-waiting-msg').classList.toggle('hidden',hostFlag);
+  renderWaitingList();
+}
+function copyShareLink(){
+  const i=$('share-link-input');i.select();
+  const ok=()=>toast('¡Enlace copiado!');
+  if(navigator.clipboard)navigator.clipboard.writeText(i.value).then(ok,()=>{document.execCommand('copy');ok();});
+  else{document.execCommand('copy');ok();}
+}
+function shareRoom(){
+  const url=$('share-link-input').value,text='¡Ven a jugar Truco Venezolano conmigo! 🇻🇪🃏';
+  if(navigator.share)navigator.share({title:'Truco Venezolano',text,url}).catch(()=>{});
+  else window.open('https://wa.me/?text='+encodeURIComponent(text+' '+url),'_blank');
+}
+function hostStartOnlineMatch(){
+  const names=['Bot El Catire','BotGocho','BotMaracucho'];
+  const players=onlinePlayers.map(p=>{const q={...p};delete q.away;return q;});
+  while(players.length<targetCount()){const i=players.length;players.push({id:'bot-'+i,name:names[(i-1)%3],isBot:true,team:i%2});}
+  initMatch(players,lastMode,selectedRuleMode);
+}
+function syncToGuests(){
+  if(!isHost||!gameState||!connections.length)return;
+  connections.forEach(c=>{
+    if(!c.open)return;
+    const seat=gameState.players.findIndex(p=>p.id===c.peer);
+    if(seat<0)return;
+    const s=JSON.parse(JSON.stringify(gameState));
+    s.hands=s.hands.map((h,i)=>i===seat?h:h.map(()=>null));
+    s.initialHands=s.initialHands.map((h,i)=>i===seat?h:[]);
+    c.send({type:'STATE_SYNC',state:s,seat});
+  });
+}
+
+// ---------- INVITADO ----------
+function joinOnlineRoom(){
+  const raw=$('join-code-input').value.trim().toUpperCase().replace(/^TV-/,'');
+  if(!raw)return toast('Ingresa el código de la sala.');
+  isHost=false;connections=[];gameState=null;joinCode=raw;guestEverJoined=false;guestBusy=false;guestRetrying=false;
+  store.set('truco-guest',{code:raw,ts:Date.now()});
+  onlinePlayers=[];
+  showWaitingRoom(raw,false);
+  $('guest-waiting-msg').textContent='Conectando con la sala… si el anfitrión está compartiendo el enlace, espera aquí.';
+  guestJoin(0);
+}
+function guestJoin(tries){
+  if(guestBusy||!joinCode)return;
+  guestBusy=true;guestRetrying=false;clearTimeout(reconTimer);
+  if(peer){try{peer.destroy();}catch(e){}}
+  const p=new Peer(undefined,PEER_CONFIG);peer=p;
+  const fail=(msg,retry)=>{
+    if(peer!==p)return;
+    guestBusy=false;
+    if(retry&&tries<100){ // ~5 minutos esperando a que el anfitrión vuelva
+      if(tries===0)toast('Buscando la sala… si el anfitrión salió a compartir el enlace, espera aquí.');
+      guestRetrying=true;
+      clearTimeout(reconTimer);
+      reconTimer=setTimeout(()=>{guestRetrying=false;if(peer===p&&joinCode)guestJoin(tries+1);},3000);
+    }else{guestRetrying=false;toast(msg);returnToLobby(true);}
+  };
+  p.on('open',()=>{
+    if(peer!==p)return;
+    const c=p.connect(PEER_PREFIX+joinCode,{reliable:true});hostConn=c;
+    c.on('open',()=>{
+      if(peer!==p)return;
+      guestBusy=false;guestEverJoined=true;guestRetrying=false;
+      c.send({type:'JOIN',name:getPlayerName(),token:TOKEN});
+      if(!gameState)showWaitingRoom(joinCode,false);
+      store.set('truco-guest',{code:joinCode,ts:Date.now()});
+    });
+    c.on('data',guestOnData);
+    c.on('close',()=>fail('Se cerró la conexión con la sala.',true));
+  });
+  p.on('error',err=>{
+    if(err.type==='peer-unavailable')fail('Sala no encontrada. Revisa el código.',true); // el anfitrión puede estar fuera compartiendo el enlace: esperar a que vuelva
+    else fail('Error de conexión: '+err.type,true);
+  });
+  p.on('disconnected',()=>{}); // el invitado no necesita el servidor una vez conectado
+}
+function guestOnData(d){
+  if(!d||typeof d!=='object')return;
+  if(d.type==='ERROR'){toast(d.msg);returnToLobby(true);}
+  else if(d.type==='CLOSED'){toast('El anfitrión cerró la sala.');returnToLobby(true);}
+  else if(d.type==='WAITING_UPDATE'){
+    onlinePlayers=d.players;lastMode=d.mode;selectedRuleMode=d.ruleMode;
+    $('guest-waiting-msg').textContent='Esperando que el anfitrión inicie la partida...';
+    renderWaitingList();
+  }else if(d.type==='STATE_SYNC'){
+    const prev=gameState?gameState.speeches:{};
+    ME=d.seat;
+    Object.entries(d.state.speeches).forEach(([k,sp])=>{
+      sp.hostTime=sp.time;
+      sp.time=(prev[k]&&prev[k].hostTime===sp.hostTime)?prev[k].time:Date.now();
+    });
+    gameState=d.state;
+    ['lobby-screen','waiting-room'].forEach(i=>$(i).classList.add('hidden'));
+    $('game-screen').classList.remove('hidden');
+    $('btn-leave').classList.remove('hidden');
+    $('header-subtitle').textContent=`${gameState.mode.toUpperCase()} • ${gameState.ruleMode==='vira'?'Con Vira':'Tradicional'} • Online • 24 Pts`;
+    renderGame();
+    setTimeout(()=>{if(gameState)renderGame();},4100);
+  }
+}
+</script>
+</body>
+</html>
