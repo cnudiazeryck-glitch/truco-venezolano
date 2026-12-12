@@ -230,7 +230,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
       <p><strong class="text-amber-300">4. Envido:</strong> solo en la 1ª baza y antes de jugar tu primera carta. 2 cartas del mismo palo suman su valor + 20 (figuras 0). Perico = 30, Perica = 29 (+ la otra carta). Vale 2 pts; puedes subir con "quiero y N más" o "la Falta" (lo que le falta al equipo que va ganando para llegar a 24). Si no lo quieren: 1 pt (o lo ya aceptado). Quien cantó truco ya no puede envidar. Empate: gana el más cercano al mano.</p>
       <p><strong class="text-amber-300">5. Flor:</strong> 3 cartas del mismo palo (o 2 + Perico/Perica) = 3 pts; anula el envido. Si ambos tienen flor: <em>"la mía es chica"</em> compara y la más alta cobra 3; <em>flor envido</em> = 5 pts; si no la quieren cobras 3. <strong>Reservada</strong> (Perico + Perica + otra carta): vale 59 + la carta y asegura 5 pts (3 flor + 1 envite + 1 truco).</p>
       <p><strong class="text-amber-300">6. Truco:</strong> 1 pt → Truco (3) → Retruco (6) → Vale Nueve (9) → Vale Juego (define la partida). Si no quieren cobras el nivel anterior. Con "Envido primero" puedes envidar antes de contestar un truco. Si el Perico ya ganó tras la 1ª baza, no valen más cantos.</p>
-      <p><strong class="text-amber-300">7. Pardas:</strong> si empardan la 2ª o la 3ª gana quien ganó la 1ª. Si empardan la 1ª decide la 2ª. Si todo es pardo gana la mejor carta de la 2ª baza (y luego el mano).</p>
+      <p><strong class="text-amber-300">7. Pardas y empardada:</strong> si la 1ª baza queda parda (cartas de igual fuerza), hay <em>empardada</em>: cada jugador, en orden desde el mano, baja sus dos cartas restantes coladas, mostrando solo la de arriba (normalmente la más fuerte) y dejando la otra tapada debajo; antes de bajarlas se puede cantar truco. Gana la carta de arriba más alta; si las de arriba también quedan pardas, se revelan las de abajo y gana la mayor (si también empatan, gana el equipo del mano). Si empardan la 2ª o la 3ª baza, gana quien ganó la 1ª.</p>
     </div>
   </div>
 </div>
@@ -330,7 +330,7 @@ function initMatch(players,mode,ruleMode){
   $('btn-leave').classList.remove('hidden');
   $('header-subtitle').textContent=`${mode.toUpperCase()} • ${ruleMode==='vira'?'Con Vira (Perico y Perica)':'Tradicional'} • 24 Pts`;
   introHand=-1;
-  gameState={players,mode,ruleMode,scores:[0,0],manoIndex:0,turnIndex:0,viraCard:null,hands:[],initialHands:[],playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,logs:[],speeches:{},handOver:false,matchWinner:null,locked:false};
+  gameState={players,mode,ruleMode,scores:[0,0],manoIndex:0,turnIndex:0,viraCard:null,hands:[],initialHands:[],playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,logs:[],speeches:{},handOver:false,matchWinner:null,locked:false,empardada:false,stacked:{}};
   startNewHand();
 }
 function rematchGame(){
@@ -364,12 +364,12 @@ function startNewHand(){
   g.initialHands=g.hands.map(h=>[...h]);
   g.viraCard=g.ruleMode==='vira'?deck.pop():null;
   g.handNo=(g.handNo||0)+1;
-  Object.assign(g,{trucoCallers:[],bazaHistory:[],reservadaTeam:null,suspended:null,playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,handOver:false,locked:false,turnIndex:g.manoIndex,speeches:{}});
+  Object.assign(g,{trucoCallers:[],bazaHistory:[],reservadaTeam:null,suspended:null,playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,handOver:false,locked:false,turnIndex:g.manoIndex,speeches:{},empardada:false,stacked:{}});
   addLog(`--- Nueva mano • Mano: ${g.players[g.manoIndex].name} ---`);
   update();
 }
 // Envido y Flor se pueden cantar en la 1ª baza mientras ese jugador aún no haya jugado su carta
-const canEnvFlor=(g,seat)=>g.currentBaza===0&&!g.playedCards.some(e=>e.seat===seat);
+const canEnvFlor=(g,seat)=>!g.empardada&&g.currentBaza===0&&!g.playedCards.some(e=>e.seat===seat);
 const trucoPts=l=>[1,3,6,9,24][l]||24;
 const trucoName=l=>({1:'¡TRUCO!',2:'¡RETRUCO!',3:'¡VALE NUEVE!',4:'¡VALE JUEGO!'})[l]||'1 Punto';
 function awardPoints(team,pts,reason){
@@ -539,7 +539,21 @@ function processPlayerAction(seat,action){
     setSpeech(seat,trucoName(nl));addLog(`${player.name} canta ${trucoName(nl)}`);
     g.pendingCall={type:'TRUCO',prevLevel:g.trucoLevel,newLevel:nl,fromSeat:seat,fromTeam:team,targetSeat:nextOpp(seat),returnTurn:seat};return update();
   }
+  if(T==='PLAY_STACKED'){
+    // Empardada: bajar las dos cartas coladas; topIndex = la que va arriba (visible)
+    if(!g.empardada||g.stacked[seat])return;
+    const i=action.topIndex;
+    if(g.hands[seat].length!==2||!Number.isInteger(i)||i<0||i>1)return;
+    const top=g.hands[seat][i],bottom=g.hands[seat][1-i];
+    g.hands[seat]=[];
+    g.stacked[seat]={top,bottom,revealed:false};
+    addLog(`${player.name} baja sus dos cartas coladas (arriba: ${top.rank} de ${top.suit}).`);
+    if(Object.keys(g.stacked).length>=g.players.length)return resolveEmpardada();
+    for(let k=1;k<=g.players.length;k++){const nx=(seat+k)%g.players.length;if(!g.stacked[nx]){g.turnIndex=nx;break;}}
+    return update();
+  }
   if(T==='PLAY_CARD'){
+    if(g.empardada)return; // en empardada solo se bajan las dos coladas
     const i=action.cardIndex;
     if(!Number.isInteger(i)||i<0||i>=g.hands[seat].length)return;
     const[card]=g.hands[seat].splice(i,1);
@@ -596,10 +610,53 @@ function evaluateBaza(){
   setTimeout(()=>{
     if(!gameState||gameState!==g||g.handOver)return;
     g.locked=false;
+    if(g.currentBaza===0&&g.bazaResults[0]==='tie'){
+      // ¡Empardada! Las dos cartas restantes se bajan coladas, en orden desde el mano
+      g.empardada=true;g.stacked={};g.currentBaza=1;g.playedCards=[];g.turnIndex=g.manoIndex;
+      addLog('¡Empardada! Cada quien baja sus dos cartas coladas: arriba la que se muestra, debajo la tapada. Sale el mano.');
+      update();return;
+    }
     const w=checkHandWinner(g.bazaResults);
     if(w!==null){awardTruco(w,trucoPts(g.trucoLevel),trucoName(g.trucoLevel));endHand();}
     else{g.currentBaza++;g.playedCards=[];g.turnIndex=next;update();}
   },1150);
+}
+function empardadaBest(key){
+  const g=gameState,best=[-1,-1];
+  g.players.forEach((p,seat)=>{
+    const st=g.stacked[seat];if(!st)return;
+    const pw=getCardPower(st[key],g.viraCard,g.ruleMode);
+    if(pw>best[p.team])best[p.team]=pw;
+  });
+  return best;
+}
+function finishEmpardada(winner,how){
+  const g=gameState;
+  g.locked=false;
+  g.bazaResults=['tie',winner];
+  const names=g.players.filter(p=>p.team===winner).map(p=>p.name).join(' y ');
+  addLog(`Empardada: gana ${names} ${how}.`);
+  awardTruco(winner,trucoPts(g.trucoLevel),trucoName(g.trucoLevel));
+  endHand();
+}
+function resolveEmpardada(){
+  const g=gameState;
+  g.locked=true;update();
+  setTimeout(()=>{
+    if(!gameState||gameState!==g||g.handOver)return;
+    const top=empardadaBest('top');
+    if(top[0]!==top[1])return finishEmpardada(top[0]>top[1]?0:1,'con la carta de arriba');
+    // Las de arriba quedaron pardas: se revelan las tapadas
+    Object.values(g.stacked).forEach(st=>{st.revealed=true;});
+    addLog('¡Parda arriba también! Se revelan las cartas tapadas…');
+    update();
+    setTimeout(()=>{
+      if(!gameState||gameState!==g||g.handOver)return;
+      const bot=empardadaBest('bottom');
+      if(bot[0]!==bot[1])return finishEmpardada(bot[0]>bot[1]?0:1,'con la carta de abajo');
+      finishEmpardada(g.players[g.manoIndex].team,'por ser mano (parda arriba y abajo)');
+    },1500);
+  },1200);
 }
 function secondBazaWinner(){
   const g=gameState,best=[-1,-1];
@@ -646,7 +703,8 @@ function runBot(seat){
   const act=(t,extra)=>processPlayerAction(seat,Object.assign({type:t},extra||{}));
   const hand=g.hands[seat],init=g.initialHands[seat],v=g.viraCard,m=g.ruleMode;
   const env=calculateEnvidoPoints(init,v,m),flor=hasFlor(init,v,m),fp=flor?calculateFlorPoints(init,v,m):0;
-  const maxP=hand.reduce((a,c)=>Math.max(a,getCardPower(c,v,m)),0);
+  const myCards=hand.length?hand:(g.stacked&&g.stacked[seat]?[g.stacked[seat].top,g.stacked[seat].bottom]:[]);
+  const maxP=myCards.reduce((a,c)=>Math.max(a,getCardPower(c,v,m)),0);
 
   if(g.pendingCall){
     const c=g.pendingCall;
@@ -664,6 +722,12 @@ function runBot(seat){
       if(maxP>=93&&c.newLevel<3)return act('RAISE_TRUCO');
       return act(maxP>=88||Math.random()<.25?'QUIERO':'NO_QUIERO');
     }
+  }
+  if(g.empardada){
+    const myTeam=g.players[seat].team;
+    if(g.trucoLevel+1<=4&&(g.trucoLevel===0||g.trucoOwnerTeam===myTeam)&&!betsLocked(g)&&maxP>=92&&Math.random()<.5)return act('CALL_TRUCO');
+    const topIndex=hand.length===2?(getCardPower(hand[1],v,m)>getCardPower(hand[0],v,m)?1:0):0;
+    return processPlayerAction(seat,{type:'PLAY_STACKED',topIndex});
   }
   if(canEnvFlor(g,seat)&&!g.florResolved&&flor&&!g.trucoCalled)return act('CALL_FLOR');
   if(canEnvido(g,seat)&&env>=26)return act('CALL_ENVIDO');
@@ -728,9 +792,9 @@ function figureSVG(rank,suit){
   if(rank===11&&(suit==='copas'||suit==='oros'))f=`<g transform="translate(100 0) scale(-1 1)">${f}</g>`; // caballos de copas y oros miran a la izquierda
   return `<rect x="14" y="24" width="72" height="102" rx="4" fill="${SUIT_TINT[suit]}" stroke="#b08d57" stroke-width="1"/>${f}${suitSVG(suit,24,36,7)}`;
 }
-function cardHTML(card,playable=false,idx=0,noBadge=false){
+function cardHTML(card,playable=false,idx=0,noBadge=false,actionType='PLAY_CARD'){
   const tag=noBadge?null:getSpecialTag(card,gameState.viraCard,gameState.ruleMode);
-  const click=playable?`onclick="sendAction({type:'PLAY_CARD',cardIndex:${idx}})"`:'';
+  const click=playable?`onclick="sendAction({type:'${actionType}',${actionType==='PLAY_STACKED'?'topIndex':'cardIndex'}:${idx}})"`:'';
   const badge=tag?`<span class="badge-special uppercase ${tag.includes('PERIC')?'bg-amber-400 text-slate-950':'bg-slate-900 text-amber-300'}">${tag}</span>`:'';
   const r=card.rank,col=SUIT_COLOR[card.suit];
   const cross=(card.suit==='espadas'||card.suit==='bastos')&&r>=2&&r<=7;
@@ -779,12 +843,12 @@ function renderGame(){
     const sp=g.speeches[si],el=$('speech-'+pos);
     if(sp&&Date.now()-sp.time<4000){el.textContent=sp.text;el.classList.remove('hidden');}else el.classList.add('hidden');
     $('hand-'+pos).innerHTML=pos==='bottom'
-      ?g.hands[si].map((c,i)=>cardHTML(c,canPlay,i)).join('')
+      ?g.hands[si].map((c,i)=>cardHTML(c,canPlay,i,false,g.empardada?'PLAY_STACKED':'PLAY_CARD')).join('')
       :g.hands[si].map(()=>backHTML(pos!=='top')).join('');
   });
 
   const mi=g.initialHands[ME];
-  $('my-envido-hint').textContent=(g.envidoResolved||g.florResolved)?''
+  $('my-envido-hint').textContent=(g.empardada||g.envidoResolved||g.florResolved)?''
     :hasFlor(mi,g.viraCard,g.ruleMode)
     ?`🌸 ¡Tienes Flor! (${calculateFlorPoints(mi,g.viraCard,g.ruleMode)} pts)`
     :`Envido: ${calculateEnvidoPoints(mi,g.viraCard,g.ruleMode)} pts`;
@@ -803,12 +867,19 @@ function renderGame(){
     $('vira-hint').textContent=`Perico: ${rn(pz.perico)} de ${nm} • Perica: ${rn(pz.perica)} de ${nm}`;
   }
 
-  $('center-cards').innerHTML=g.playedCards.map(e=>`<div class="flex flex-col items-center gap-1">${cardHTML(e.card)}<span class="text-[10px] font-bold bg-black/60 px-2 py-0.5 rounded-full text-slate-200">${esc(g.players[e.seat].name)}</span></div>`).join('');
+  $('center-cards').innerHTML=g.empardada
+    ?g.players.map((p,seat)=>{
+        const st=g.stacked&&g.stacked[seat];if(!st)return '';
+        const under=st.revealed&&st.bottom?cardHTML(st.bottom):backHTML(false);
+        return `<div class="flex flex-col items-center gap-1"><div class="relative" style="padding:0 14px 14px 0"><div class="absolute" style="right:0;bottom:0;transform:rotate(6deg)">${under}</div><div class="relative">${cardHTML(st.top)}</div></div><span class="text-[10px] font-bold bg-black/60 px-2 py-0.5 rounded-full text-slate-200">${esc(p.name)}</span></div>`;
+      }).join('')
+    :g.playedCards.map(e=>`<div class="flex flex-col items-center gap-1">${cardHTML(e.card)}<span class="text-[10px] font-bold bg-black/60 px-2 py-0.5 rounded-full text-slate-200">${esc(g.players[e.seat].name)}</span></div>`).join('');
 
   $('status-banner').textContent=g.matchWinner!==null?'Partida terminada'
     :g.handOver?'Mano terminada'
-    :g.locked?'Resolviendo la baza…'
+    :g.locked?(g.empardada?'¡Empardada! Comparando las cartas…':'Resolviendo la baza…')
     :g.pendingCall?`${g.players[g.pendingCall.fromSeat].name} cantó • Esperando respuesta de ${g.players[g.pendingCall.targetSeat].name}...`
+    :g.empardada?(g.turnIndex===ME?'¡Empardada! Elige la carta que va arriba (la otra queda tapada) o canta truco':`¡Empardada! Esperando que ${g.players[g.turnIndex].name} baje sus dos cartas coladas...`)
     :g.turnIndex===ME?'¡Es tu turno! Juega una carta o canta'
     :`Turno de ${g.players[g.turnIndex].name}...`;
 
@@ -860,7 +931,7 @@ function renderButtons(){
     if(canEnvFlor(g,ME)&&!g.florResolved&&flor&&!g.trucoCalled)h+=btn('CALL_FLOR','🌸 ¡Flor!',PINK);
     if(canEnvido(g,ME)&&!flor)h+=btn('CALL_ENVIDO','¡Envido!',S)+btn('CALL_FALTA_DIRECT',`¡La Falta! (${faltaPts(g)} pts)`,P);
     if(g.trucoLevel+1<=4&&(g.trucoLevel===0||g.trucoOwnerTeam===myTeam)&&!betsLocked(g))h+=btn('CALL_TRUCO',trucoName(g.trucoLevel+1),A);
-    panel.innerHTML=h||'<span class="text-xs text-slate-400">Juega una carta</span>';
+    panel.innerHTML=h||`<span class="text-xs text-slate-400">${g.empardada?'Toca la carta que va arriba':'Juega una carta'}</span>`;
   }else{
     panel.innerHTML='<span class="text-xs text-slate-400">…</span>';
   }
@@ -1043,6 +1114,11 @@ function createOnlineRoom(mode,restore){
     $('game-screen').classList.remove('hidden');$('btn-leave').classList.remove('hidden');
     $('header-subtitle').textContent=`${gameState.mode.toUpperCase()} • ${gameState.ruleMode==='vira'?'Con Vira':'Tradicional'} • Online • 24 Pts`;
     renderGame();
+    if(gameState.empardada&&!gameState.handOver){
+      if(Object.keys(gameState.stacked||{}).length>=gameState.players.length){
+        gameState.locked=false;setTimeout(()=>{if(gameState&&gameState.empardada&&!gameState.handOver)resolveEmpardada();},800);
+      }else gameState.locked=false;
+    }
   }else showWaitingRoom(roomCode,true);
   connectNet('host',roomCode);
   saveHost();
@@ -1084,6 +1160,7 @@ function hostOnMessage(d){
     const seat=seatByToken(gameState.players,token);
     if(seat<0||gameState.players[seat].isBot)return;
     if(d.action.type==='PLAY_CARD'&&!Number.isInteger(d.action.cardIndex))return;
+    if(d.action.type==='PLAY_STACKED'&&!Number.isInteger(d.action.topIndex))return;
     processPlayerAction(seat,d.action);
   }
 }
@@ -1133,6 +1210,10 @@ function syncToGuests(){
     const s=JSON.parse(JSON.stringify(gameState));
     s.hands=s.hands.map((h,i)=>i===seat?h:h.map(()=>null));
     s.initialHands=s.initialHands.map((h,i)=>i===seat?h:[]);
+    if(s.stacked)Object.keys(s.stacked).forEach(k=>{
+      const st=s.stacked[k];
+      if(Number(k)!==seat&&st&&!st.revealed)st.bottom=null; // la tapada ajena no viaja hasta revelarse
+    });
     publishToToken(p.token,{type:'STATE_SYNC',state:s,seat});
   });
 }
