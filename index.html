@@ -32,6 +32,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
 @keyframes turnPulse{from{transform:scale(1)}to{transform:scale(1.12)}}
 #chat-messages,#chat-input{user-select:text;-webkit-user-select:text}
 .chat-msg{overflow-wrap:anywhere;word-break:break-word}
+#voice-status{max-width:46vw}
 </style>
 </head>
 <body class="flex flex-col justify-between">
@@ -180,6 +181,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
         <span id="name-top" class="text-xs font-bold bg-black/50 px-2.5 py-0.5 rounded-full text-slate-200">Oponente</span>
         <span id="role-top" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 hidden">MANO</span>
         <span id="turn-top" class="turn-pill hidden">▶ TURNO</span>
+        <span id="voice-top"></span>
       </div>
       <div id="hand-top" class="flex gap-1.5 justify-center"></div>
     </div>
@@ -190,6 +192,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
         <span id="name-left" class="text-[11px] font-bold bg-black/50 px-2 py-0.5 rounded-full text-rose-200 mb-1 truncate max-w-full"></span>
         <span id="role-left" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 mb-1 hidden">MANO</span>
         <span id="turn-left" class="turn-pill hidden mb-1">▶ TURNO</span>
+        <span id="voice-left" class="mb-1"></span>
         <div id="hand-left" class="flex flex-col -space-y-8"></div>
       </div>
 
@@ -205,6 +208,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
         <span id="name-right" class="text-[11px] font-bold bg-black/50 px-2 py-0.5 rounded-full text-rose-200 mb-1 truncate max-w-full"></span>
         <span id="role-right" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 mb-1 hidden">MANO</span>
         <span id="turn-right" class="turn-pill hidden mb-1">▶ TURNO</span>
+        <span id="voice-right" class="mb-1"></span>
         <div id="hand-right" class="flex flex-col -space-y-8"></div>
       </div>
     </div>
@@ -216,6 +220,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
         <span id="name-bottom" class="text-xs font-bold bg-black/60 px-3 py-0.5 rounded-full text-emerald-300">Tú</span>
         <span id="role-bottom" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 hidden">MANO</span>
         <span id="turn-bottom" class="turn-pill hidden">▶ TURNO</span>
+        <span id="voice-bottom"></span>
         <span id="my-envido-hint" class="text-[11px] font-bold bg-slate-900/80 border border-slate-700 px-2.5 py-0.5 rounded-full text-amber-300"></span>
       </div>
     </div>
@@ -282,6 +287,16 @@ body{font-family:'Inter',system-ui,sans-serif;background:radial-gradient(circle 
     <button onclick="sendChat()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">Enviar</button>
   </div>
 </div>
+
+<!-- VIVA-VOZ: entrar/salir, silenciar y estado (sala de espera y partida) -->
+<div id="voice-ui" class="hidden fixed bottom-4 left-4 z-[55] flex-col items-start gap-1.5">
+  <span id="voice-status" class="hidden text-[11px] font-bold bg-slate-950/90 border border-white/20 text-slate-100 px-2.5 py-1 rounded-full"></span>
+  <div class="flex gap-2">
+    <button id="btn-voice" onclick="toggleVoice()" title="Voz de la mesa" class="px-3.5 h-12 rounded-full font-extrabold text-xs shadow-2xl border-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border-white/30">🎙️ Entrar a la voz</button>
+    <button id="btn-voice-mute" onclick="toggleVoiceMute()" title="Silenciar mi micrófono" class="hidden px-3 h-12 rounded-full font-extrabold text-xs shadow-2xl border-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border-white/30">🎤 Mic abierto</button>
+  </div>
+</div>
+<div id="voice-audios" class="hidden"></div>
 
 <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[60] bg-slate-800 border border-amber-400/50 text-sm px-4 py-2 rounded-xl shadow-xl"></div>
 
@@ -359,7 +374,6 @@ function sfx(name){
   switch(name){
     case 'click':tone(660,0.06,'triangle',0.05);break;
     case 'card':noiseBurst(0.12,0.22,0,1400);tone(220,0.09,'triangle',0.06,0.01,140);break;
-    case 'shuffle':for(let i=0;i<6;i++)noiseBurst(0.07,0.13,i*0.09,2200);break;
     case 'canto':tone(523,0.14,'square',0.07);tone(784,0.2,'square',0.07,0.11);break;
     // Cada canto con identidad propia (tono/ritmo distinto)
     case 'truco':tone(659,0.13,'square',0.08);tone(880,0.2,'square',0.08,0.12);break;
@@ -593,7 +607,6 @@ function observeSounds(){
   const cur={handNo:g.handNo||0,played,speeches,scores:[...g.scores],handOver:!!g.handOver,matchWinner:g.matchWinner,activeSeat,bazas:(g.bazaResults||[]).length,lastBaza:(g.bazaResults||[])[(g.bazaResults||[]).length-1],empardada:!!g.empardada,reservadaTeam:(g.reservadaTeam==null?null:g.reservadaTeam)};
   const prev=prevSoundState;prevSoundState=cur;
   if(!prev){
-    if(cur.played===0&&cur.scores[0]===0&&cur.scores[1]===0)sfx('shuffle');
     return;
   }
   let spoke=false;
@@ -602,8 +615,7 @@ function observeSounds(){
     spoke=true;
     cantoSfx(v.split('|')[0],Number(k));
   });
-  if(cur.handNo!==prev.handNo)sfx('shuffle');
-  else if(cur.played>prev.played)sfx('card');
+  if(cur.handNo===prev.handNo&&cur.played>prev.played)sfx('card');
   if(cur.empardada&&!prev.empardada){playVoice('empardada','empardada',accentOfSeat(g.manoIndex));spoke=true;}
   else if(cur.bazas>prev.bazas&&cur.handNo===prev.handNo){
     const myTeam=g.players[ME].team;
@@ -647,6 +659,7 @@ function showChatUI(on){
   fab.classList.toggle('hidden',!on);
   fab.classList.toggle('flex',on);
   if(!on)toggleChat(false);
+  if(typeof showVoiceUI==='function')showVoiceUI();
 }
 function clearChat(){
   chatMessages=[];chatUnread=0;chatSeenIds.clear();
@@ -746,6 +759,389 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(input)input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendChat();}});
 });
 
+
+// ===== VIVA-VOZ (WebRTC, solo audio) =====
+// Mesh entre humanos de la sala (1v1 y 2v2; los bots nunca participan).
+// Señalización por el MQTT existente: VOICE_SIGNAL {fromToken,toToken,kind,data}
+// con kind offer|answer|ice|bye|mic. El invitado publica en to-host y el
+// anfitrión valida y retransmite solo al token destino; el anfitrión también
+// es un par más. El micrófono solo se enciende con clic explícito, no se
+// graba ni se almacena audio. La señalización viaja por el broker público
+// ya usado por el juego (misma salvedad de privacidad conocida).
+// Quién ofrece: regla determinista anti-glare — el token lexicográficamente
+// MENOR crea la offer; el mayor espera y responde. Sin negociación perfecta.
+// ICE: solo STUN público por ahora (sin TURN). Si una red bloquea la conexión
+// directa, la UI marca "sin conexión de voz" y el juego sigue normal.
+// Para agregar TURN después, basta sumar entradas {urls,username,credential}
+// a esta lista centralizada.
+const VOICE_ICE_SERVERS=[
+  {urls:'stun:stun.l.google.com:19302'},
+  {urls:'stun:stun1.l.google.com:19302'}
+  // {urls:'turn:TU_SERVIDOR:3478',username:'...',credential:'...'} // futuro TURN
+];
+const VOICE_KINDS=['offer','answer','ice','bye','mic'];
+const VOICE_MAX_PAYLOAD=16384;
+const voice={on:false,muted:false,stream:null,peers:new Map(),presence:new Map(),announcedTo:new Set(),audioCtx:null,localAnalyser:null,speaking:new Set(),meterTimer:null,joining:false};
+const myVoiceToken=()=>(isHost&&roomCode)?'host':TOKEN;
+const voicePlayers=()=>(gameState?gameState.players:onlinePlayers)||[];
+const voiceHumans=()=>voicePlayers().filter(p=>p&&p.token&&!p.isBot&&validToken(p.token));
+const voiceInRoom=()=>!!(roomCode||joinCode);
+function voiceStateOf(token){
+  if(token===myVoiceToken())return voice.on?(voice.muted?'muted':'on'):'off';
+  const pres=voice.presence.get(token);
+  if(!pres||!pres.inVoice)return'off';
+  const peer=voice.peers.get(token);
+  if(peer&&peer.failed)return'failed';
+  if(pres.muted)return'muted';
+  if(!voice.on)return'on'; // está en la voz, yo no: no lo escucho
+  if(peer&&peer.pc&&peer.pc.iceConnectionState==='connected')return'on';
+  return'connecting';
+}
+function voiceBadgeHTML(token){
+  const st=voiceStateOf(token);
+  if(st==='off')return'';
+  const speaking=voice.speaking.has(token);
+  const icon=st==='muted'?'🔇':st==='failed'?'⚠️':st==='connecting'?'🎙️…':'🎙️';
+  const label=st==='muted'?'silenciado':st==='failed'?'sin conexión de voz':st==='connecting'?'conectando voz':'en la voz';
+  return `<span data-voice-badge="${esc(token)}" title="${label}" class="text-[11px] px-1.5 py-0.5 rounded-full ${speaking?'bg-emerald-400 text-slate-950 font-black':'bg-black/50 text-slate-200'}">${icon}</span>`;
+}
+function showVoiceUI(){
+  const ui=$('voice-ui');if(!ui)return;
+  const show=voiceInRoom();
+  ui.classList.toggle('hidden',!show);
+  ui.classList.toggle('flex',show);
+  renderVoiceUI();
+}
+function renderVoiceUI(){
+  const btn=$('btn-voice'),muteBtn=$('btn-voice-mute'),status=$('voice-status');
+  if(!btn)return;
+  btn.textContent=voice.on?'🎙️ Salir de la voz':'🎙️ Entrar a la voz';
+  btn.className='px-3.5 h-12 rounded-full font-extrabold text-xs shadow-2xl border-2 '+(voice.on?'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-white/70':'bg-slate-800 hover:bg-slate-700 text-slate-100 border-white/30');
+  if(muteBtn){
+    muteBtn.classList.toggle('hidden',!voice.on);
+    muteBtn.textContent=voice.muted?'🔇 Silenciado':'🎤 Mic abierto';
+    muteBtn.className='px-3 h-12 rounded-full font-extrabold text-xs shadow-2xl border-2 '+(voice.muted?'bg-rose-600 hover:bg-rose-500 text-white border-white/50':'bg-slate-800 hover:bg-slate-700 text-slate-100 border-white/30');
+  }
+  if(status){
+    if(!voice.on)status.textContent='';
+    else{
+      const others=voiceHumans().filter(p=>p.token!==myVoiceToken());
+      const inVoice=others.filter(p=>{const pr=voice.presence.get(p.token);return pr&&pr.inVoice;});
+      const failed=inVoice.filter(p=>voiceStateOf(p.token)==='failed');
+      status.textContent=failed.length?'⚠️ Sin conexión de voz con '+failed.map(p=>p.name).join(', ')
+        :inVoice.length?'En la voz con '+inVoice.map(p=>p.name).join(', ')
+        :'En la voz — esperando que alguien más entre';
+    }
+    status.classList.toggle('hidden',!status.textContent);
+  }
+  if(!gameState&&onlinePlayers.length&&typeof renderWaitingList==='function')renderWaitingList();
+  updateVoiceBadges();
+}
+function updateVoiceBadges(){
+  // Sala de espera: insignias ya renderizadas con data-voice-badge
+  document.querySelectorAll('[data-voice-badge]').forEach(el=>{
+    const token=el.getAttribute('data-voice-badge');
+    const tmp=document.createElement('span');tmp.innerHTML=voiceBadgeHTML(token);
+    const fresh=tmp.firstChild;
+    if(fresh){el.className=fresh.className;el.textContent=fresh.textContent;el.title=fresh.title;}
+    else el.textContent='';
+  });
+  // Mesa: insignia junto al nombre de cada asiento
+  if(gameState){
+    const n=gameState.players.length;
+    const seatMap=n===2?{bottom:ME,top:(ME+1)%2}:{bottom:ME,right:(ME+1)%4,top:(ME+2)%4,left:(ME+3)%4};
+    Object.entries(seatMap).forEach(([pos,si])=>{
+      const el=$('voice-'+pos);if(!el)return;
+      const p=gameState.players[si];
+      el.innerHTML=(p&&p.token&&!p.isBot)?voiceBadgeHTML(p.token):'';
+    });
+  }
+}
+function sendVoiceSignal(toToken,kind,data){
+  if(!voiceInRoom()||!validToken(toToken)||toToken===myVoiceToken())return false;
+  const msg={type:'VOICE_SIGNAL',fromToken:myVoiceToken(),toToken,kind,data:data||{}};
+  if(isHost&&roomCode){publishToToken(toToken,msg);return true;}
+  if(!isHost&&joinCode){publishGuest(Object.assign({token:TOKEN},msg));return true;}
+  return false;
+}
+function announceMic(toToken,reply){
+  sendVoiceSignal(toToken,'mic',{inVoice:voice.on,muted:voice.muted,reply:!!reply});
+}
+function announceMicToAll(){
+  voiceHumans().forEach(p=>{
+    if(p.token===myVoiceToken())return;
+    voice.announcedTo.add(p.token);
+    announceMic(p.token,false);
+  });
+}
+// Sincroniza pares con la lista actual de humanos: cierra pares de quien ya
+// no está (salió o un bot juega por él) y anuncia mi estado a los nuevos.
+function voiceSyncRoster(){
+  if(!voiceInRoom())return;
+  const humans=voiceHumans(),tokens=new Set(humans.map(p=>p.token));
+  [...voice.peers.keys()].forEach(t=>{if(!tokens.has(t))closeVoicePeer(t,false);});
+  [...voice.presence.keys()].forEach(t=>{if(!tokens.has(t))voice.presence.delete(t);});
+  [...voice.announcedTo].forEach(t=>{if(!tokens.has(t))voice.announcedTo.delete(t);});
+  if(voice.on){
+    humans.forEach(p=>{
+      if(p.token===myVoiceToken())return;
+      if(!voice.announcedTo.has(p.token)){voice.announcedTo.add(p.token);announceMic(p.token,false);}
+      const pres=voice.presence.get(p.token);
+      if(pres&&pres.inVoice)ensureVoicePeer(p.token);
+    });
+  }
+  renderVoiceUI();
+}
+async function toggleVoice(){
+  if(voice.on){leaveVoice();return;}
+  if(!voiceInRoom()){toast('La voz es solo para salas en línea.');return;}
+  if(voice.joining)return;
+  if(typeof RTCPeerConnection==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    toast('Este navegador no soporta voz en la mesa.');return;
+  }
+  voice.joining=true;
+  try{
+    voice.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  }catch(e){
+    voice.joining=false;
+    toast('No pude usar tu micrófono. Revisa el permiso del navegador; puedes seguir jugando sin voz.');
+    return;
+  }
+  voice.joining=false;
+  voice.on=true;voice.muted=false;
+  startVoiceMeter();
+  voice.announcedTo.clear();
+  announceMicToAll();
+  voiceHumans().forEach(p=>{
+    if(p.token===myVoiceToken())return;
+    const pres=voice.presence.get(p.token);
+    if(pres&&pres.inVoice)ensureVoicePeer(p.token);
+  });
+  renderVoiceUI();
+  toast('🎙️ Entraste a la voz de la mesa.');
+}
+function toggleVoiceMute(){
+  if(!voice.on||!voice.stream)return;
+  voice.muted=!voice.muted;
+  voice.stream.getAudioTracks().forEach(t=>{t.enabled=!voice.muted;});
+  announceMicToAll();
+  renderVoiceUI();
+}
+function leaveVoice(announce=true){
+  const wasOn=voice.on;
+  voice.on=false;voice.muted=false;
+  if(wasOn&&announce&&voiceInRoom()){
+    voiceHumans().forEach(p=>{if(p.token!==myVoiceToken())announceMic(p.token,false);});
+  }
+  [...voice.peers.keys()].forEach(t=>closeVoicePeer(t,announce));
+  if(voice.stream){voice.stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});voice.stream=null;}
+  voice.localAnalyser=null;
+  stopVoiceMeter();
+  voice.announcedTo.clear();
+  renderVoiceUI();
+}
+function ensureVoicePeer(token){
+  if(!voice.on||!voice.stream||token===myVoiceToken())return null;
+  let peer=voice.peers.get(token);
+  if(peer&&peer.pc&&peer.pc.connectionState!=='closed')return peer;
+  peer=createVoicePeer(token,peer?peer.retries:0);
+  // Regla anti-glare: el token menor ofrece; el mayor espera la offer.
+  if(myVoiceToken()<token)makeVoiceOffer(token).catch(()=>{});
+  return peer;
+}
+function createVoicePeer(token,retries){
+  const pc=new RTCPeerConnection({iceServers:VOICE_ICE_SERVERS});
+  const peer={pc,retries:retries||0,failed:false,pendingIce:[],audio:null,analyser:null,restartTimer:null};
+  voice.peers.set(token,peer);
+  if(voice.stream)voice.stream.getAudioTracks().forEach(t=>{try{pc.addTrack(t,voice.stream);}catch(e){}});
+  pc.onicecandidate=e=>{
+    if(e.candidate)sendVoiceSignal(token,'ice',{candidate:e.candidate.toJSON?e.candidate.toJSON():e.candidate});
+  };
+  pc.ontrack=e=>{
+    const stream=(e.streams&&e.streams[0])||new MediaStream([e.track]);
+    if(!peer.audio){
+      peer.audio=document.createElement('audio');
+      peer.audio.autoplay=true;peer.audio.playsInline=true;
+      peer.audio.setAttribute('playsinline','');
+      const box=$('voice-audios');if(box)box.appendChild(peer.audio);
+    }
+    peer.audio.srcObject=stream;
+    const p=peer.audio.play();if(p&&p.catch)p.catch(()=>{});
+    peer.analyser=makeAnalyser(stream);
+  };
+  pc.oniceconnectionstatechange=()=>{
+    const st=pc.iceConnectionState;
+    if(st==='connected'||st==='completed'){peer.failed=false;peer.retries=0;}
+    if(st==='failed'||st==='disconnected')scheduleVoiceRetry(token);
+    renderVoiceUI();
+  };
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='failed')scheduleVoiceRetry(token);
+    renderVoiceUI();
+  };
+  renderVoiceUI();
+  return peer;
+}
+function closeVoicePeer(token,sendBye){
+  const peer=voice.peers.get(token);
+  if(sendBye&&voiceInRoom())sendVoiceSignal(token,'bye',{});
+  if(peer){
+    clearTimeout(peer.restartTimer);
+    try{peer.pc.onicecandidate=null;peer.pc.ontrack=null;peer.pc.oniceconnectionstatechange=null;peer.pc.onconnectionstatechange=null;}catch(e){}
+    try{peer.pc.close();}catch(e){}
+    if(peer.audio){try{peer.audio.pause();peer.audio.srcObject=null;peer.audio.remove();}catch(e){}}
+    voice.peers.delete(token);
+  }
+  voice.speaking.delete(token);
+  renderVoiceUI();
+}
+// Un solo reintento con backoff; solo quien ofrece renegocia (el otro espera
+// la nueva offer y reemplaza su par al recibirla). Nada de bucles infinitos.
+function scheduleVoiceRetry(token){
+  const peer=voice.peers.get(token);
+  if(!peer||peer.restartTimer)return;
+  if(peer.retries>=1){peer.failed=true;renderVoiceUI();return;}
+  peer.restartTimer=setTimeout(()=>{
+    const cur=voice.peers.get(token);
+    if(!cur||!voice.on)return;
+    if(cur.pc.iceConnectionState==='connected'||cur.pc.iceConnectionState==='completed')return;
+    const retries=cur.retries+1;
+    closeVoicePeer(token,false);
+    const fresh=createVoicePeer(token,retries);
+    fresh.failed=false;
+    if(myVoiceToken()<token)makeVoiceOffer(token).catch(()=>{});
+    else announceMic(token,false); // pedir al otro lado que re-ofrezca
+  },2000);
+}
+async function makeVoiceOffer(token){
+  const peer=voice.peers.get(token);if(!peer)return;
+  const offer=await peer.pc.createOffer();
+  await peer.pc.setLocalDescription(offer);
+  sendVoiceSignal(token,'offer',{sdp:{type:offer.type,sdp:offer.sdp}});
+}
+async function flushVoiceIce(peer){
+  const queued=peer.pendingIce.splice(0);
+  for(const c of queued){try{await peer.pc.addIceCandidate(c);}catch(e){}}
+}
+function validVoiceData(kind,data){
+  if(!data||typeof data!=='object')return false;
+  try{if(JSON.stringify(data).length>VOICE_MAX_PAYLOAD)return false;}catch(e){return false;}
+  if(kind==='offer'||kind==='answer'){
+    return data.sdp&&data.sdp.type===kind&&typeof data.sdp.sdp==='string'&&data.sdp.sdp.length<=VOICE_MAX_PAYLOAD;
+  }
+  if(kind==='ice'){
+    const c=data.candidate;
+    return c&&typeof c==='object'&&typeof c.candidate==='string'&&c.candidate.length<=2048;
+  }
+  if(kind==='mic')return typeof data.inVoice==='boolean';
+  return kind==='bye';
+}
+// Punto de entrada de señales ya validadas como de un jugador de la sala.
+async function onVoiceSignal(fromToken,kind,data){
+  if(!VOICE_KINDS.includes(kind)||!validVoiceData(kind,data))return;
+  if(kind==='mic'){
+    voice.presence.set(fromToken,{inVoice:!!data.inVoice,muted:!!data.muted});
+    if(!data.inVoice){closeVoicePeer(fromToken,false);renderVoiceUI();return;}
+    if(voice.on){
+      ensureVoicePeer(fromToken);
+      if(!data.reply)announceMic(fromToken,true);
+    }
+    renderVoiceUI();return;
+  }
+  if(kind==='bye'){closeVoicePeer(fromToken,false);return;}
+  if(!voice.on)return; // quien no entró a la voz no escucha ni es escuchado
+  if(kind==='offer'){
+    let peer=voice.peers.get(fromToken);
+    // Offer nueva tras una caída: reemplazar el par viejo antes de responder.
+    if(peer&&(peer.failed||peer.pc.iceConnectionState==='failed'||peer.pc.iceConnectionState==='disconnected'||peer.pc.signalingState!=='stable')){
+      const retries=peer.retries;closeVoicePeer(fromToken,false);peer=createVoicePeer(fromToken,retries);
+    }
+    if(!peer)peer=createVoicePeer(fromToken,0);
+    try{
+      await peer.pc.setRemoteDescription(data.sdp);
+      await flushVoiceIce(peer);
+      const answer=await peer.pc.createAnswer();
+      await peer.pc.setLocalDescription(answer);
+      sendVoiceSignal(fromToken,'answer',{sdp:{type:answer.type,sdp:answer.sdp}});
+    }catch(e){scheduleVoiceRetry(fromToken);}
+    renderVoiceUI();return;
+  }
+  if(kind==='answer'){
+    const peer=voice.peers.get(fromToken);if(!peer)return;
+    try{await peer.pc.setRemoteDescription(data.sdp);await flushVoiceIce(peer);}catch(e){}
+    renderVoiceUI();return;
+  }
+  if(kind==='ice'){
+    const peer=voice.peers.get(fromToken);if(!peer)return;
+    if(!peer.pc.remoteDescription){peer.pendingIce.push(data.candidate);return;}
+    try{await peer.pc.addIceCandidate(data.candidate);}catch(e){}
+  }
+}
+// Anfitrión: valida y retransmite señales de invitados solo entre jugadores
+// de la sala; las dirigidas a 'host' se procesan localmente.
+function hostOnVoiceSignal(d){
+  const from=String(d.fromToken||''),to=String(d.toToken||''),kind=String(d.kind||'');
+  if(from!==String(d.token||''))return; // el remitente es quien dice ser
+  if(!VOICE_KINDS.includes(kind)||!validVoiceData(kind,d.data))return;
+  const humans=voiceHumans();
+  if(!humans.some(p=>p.token===from))return;
+  if(to==='host'){onVoiceSignal(from,kind,d.data);return;}
+  if(!humans.some(p=>p.token===to))return;
+  publishToToken(to,{type:'VOICE_SIGNAL',fromToken:from,toToken:to,kind,data:d.data});
+}
+function guestOnVoiceSignal(d){
+  const from=String(d.fromToken||''),to=String(d.toToken||''),kind=String(d.kind||'');
+  if(to!==TOKEN||from===TOKEN)return;
+  if(!voiceHumans().some(p=>p.token===from))return;
+  onVoiceSignal(from,kind,d.data);
+}
+// Indicador de quién habla: AnalyserNode local y por par, umbral simple.
+function makeAnalyser(stream){
+  try{
+    if(!voice.audioCtx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return null;
+      voice.audioCtx=new AC();
+    }
+    if(voice.audioCtx.state==='suspended')voice.audioCtx.resume().catch(()=>{});
+    const src=voice.audioCtx.createMediaStreamSource(stream);
+    const an=voice.audioCtx.createAnalyser();
+    an.fftSize=512;src.connect(an);
+    return an;
+  }catch(e){return null;}
+}
+function analyserLevel(an){
+  if(!an)return 0;
+  const buf=new Uint8Array(an.fftSize);
+  an.getByteTimeDomainData(buf);
+  let sum=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;sum+=v*v;}
+  return Math.sqrt(sum/buf.length);
+}
+function startVoiceMeter(){
+  stopVoiceMeter();
+  if(voice.stream)voice.localAnalyser=makeAnalyser(voice.stream);
+  voice.meterTimer=setInterval(()=>{
+    if(!voice.on)return;
+    const before=new Set(voice.speaking);
+    voice.speaking.clear();
+    if(!voice.muted&&analyserLevel(voice.localAnalyser)>0.04)voice.speaking.add(myVoiceToken());
+    voice.peers.forEach((peer,token)=>{
+      const pres=voice.presence.get(token);
+      if(pres&&pres.muted)return;
+      if(analyserLevel(peer.analyser)>0.04)voice.speaking.add(token);
+    });
+    const changed=before.size!==voice.speaking.size||[...before].some(t=>!voice.speaking.has(t));
+    if(changed)updateVoiceBadges();
+  },150);
+}
+function stopVoiceMeter(){
+  if(voice.meterTimer){clearInterval(voice.meterTimer);voice.meterTimer=null;}
+  voice.speaking.clear();
+}
+// Al ocultar/cerrar la página el micrófono se apaga: nada de mic abierto
+// en segundo plano. (saveHost ya corre en pagehide por su cuenta.)
+window.addEventListener('pagehide',()=>{if(voice.on)leaveVoice(false);});
+
 // ===== CARTAS =====
 function createDeck(){
   const d=[];for(const s of SUITS)for(const r of RANKS)d.push({suit:s.id,rank:r});
@@ -805,6 +1201,7 @@ function calculateEnvidoPoints(h,v,m){
 
 // ===== INICIO =====
 function startBotGame(mode){
+  leaveVoice();roomCode=null;joinCode=null;
   isHost=true;ME=0;
   const me=getPlayerName();
   lastMode=mode;
@@ -823,6 +1220,7 @@ function initMatch(players,mode,ruleMode){
   $('btn-leave').classList.remove('hidden');
   $('header-subtitle').textContent=`${mode.toUpperCase()} • ${ruleMode==='vira'?'Con Vira (Perico y Perica)':'Tradicional'} • 24 Pts`;
   showChatUI(true);
+  voiceSyncRoster();
   introHand=-1;
   gameState={players,mode,ruleMode,scores:[0,0],manoIndex:0,turnIndex:0,viraCard:null,hands:[],initialHands:[],playedCards:[],bazaResults:[],currentBaza:0,firstCardPlayed:false,envidoResolved:false,florResolved:false,pendingCall:null,trucoLevel:0,trucoOwnerTeam:null,trucoCalled:false,logs:[],speeches:{},handOver:false,matchWinner:null,locked:false,empardada:false,stacked:{}};
   startNewHand();
@@ -836,10 +1234,13 @@ function rematchGame(){
 function returnToLobby(force){
   if(!force&&gameState&&gameState.matchWinner===null&&!confirm('¿Salir de la partida?'))return;
   clearTimeout(botTimer);
+  leaveVoice(); // apaga el micrófono y avisa a la mesa antes de desconectar
   closeNet(isHost&&!!roomCode); // avisa CLOSED a los invitados y desconecta MQTT
   gameState=null;introHand=-1;prevSoundState=null;
   showChatUI(false);clearChat();
+  voice.presence.clear();
   roomCode=null;joinCode=null;guestJoined=false;
+  showVoiceUI();
   store.del('truco-host');store.del('truco-guest');
   onlinePlayers=[];
   isHost=true;ME=0;
@@ -1379,6 +1780,7 @@ function renderGame(){
     :`Turno de ${g.players[g.turnIndex].name}...`;
 
   renderButtons();
+  voiceSyncRoster();
   $('game-log').innerHTML=g.logs.map(l=>`<div>• ${esc(l)}</div>`).join('');
   observeSounds();
 
@@ -1590,6 +1992,7 @@ window.addEventListener('DOMContentLoaded',()=>{
 
 // ---------- ANFITRIÓN ----------
 function createOnlineRoom(mode,restore){
+  leaveVoice();
   closeNet(false);
   isHost=true;ME=0;gameState=null;introHand=-1;joinCode=null;
   if(restore){
@@ -1664,6 +2067,8 @@ function hostOnMessage(d){
     if(d.action.type==='PLAY_CARD'&&!Number.isInteger(d.action.cardIndex))return;
     if(d.action.type==='PLAY_STACKED'&&!Number.isInteger(d.action.topIndex))return;
     processPlayerAction(seat,d.action);
+  }else if(d.type==='VOICE_SIGNAL'){
+    hostOnVoiceSignal(d);
   }else if(d.type==='CHAT'){
     // Solo jugadores de la sala; el nombre sale del registro del anfitrión, no del cliente
     const players=gameState?gameState.players:onlinePlayers;
@@ -1682,12 +2087,13 @@ function hostOnMessage(d){
 }
 function broadcastWaiting(){
   renderWaitingList();saveHost();
+  voiceSyncRoster();
   const msg={type:'WAITING_UPDATE',players:onlinePlayers,mode:lastMode,ruleMode:selectedRuleMode};
   onlinePlayers.forEach(p=>{if(p.token&&p.token!=='host')publishToToken(p.token,msg);});
 }
 function renderWaitingList(){
   const list=$('waiting-players-list');
-  let h=onlinePlayers.map(p=>`<li class="flex items-center justify-between bg-slate-800 px-3 py-2 rounded-lg"><span>👤 ${esc(p.name)} <span class="text-[11px] text-slate-400">🎙️ ${ACCENT_LABELS[validAccent(p.accent)]}</span>${p.away?' <em class="text-amber-300 text-xs">(reconectando…)</em>':''}</span><span class="text-xs font-bold ${p.team===0?'text-emerald-400':'text-rose-400'}">Equipo ${p.team+1}</span></li>`).join('');
+  let h=onlinePlayers.map(p=>`<li class="flex items-center justify-between bg-slate-800 px-3 py-2 rounded-lg"><span>👤 ${esc(p.name)} <span class="text-[11px] text-slate-400">🎙️ ${ACCENT_LABELS[validAccent(p.accent)]}</span> ${p.token?voiceBadgeHTML(p.token):''}${p.away?' <em class="text-amber-300 text-xs">(reconectando…)</em>':''}</span><span class="text-xs font-bold ${p.team===0?'text-emerald-400':'text-rose-400'}">Equipo ${p.team+1}</span></li>`).join('');
   for(let i=onlinePlayers.length;i<targetCount();i++)h+=`<li class="flex items-center justify-between bg-slate-800/50 px-3 py-2 rounded-lg text-slate-400"><span>🤖 Libre (se llena con bot)</span><span class="text-xs font-bold ${i%2===0?'text-emerald-400':'text-rose-400'}">Equipo ${i%2+1}</span></li>`;
   list.innerHTML=h;
   $('waiting-mode-label').textContent=$('waiting-mode-label').textContent.split(' • ')[0]+' • '+modeLabel();
@@ -1739,6 +2145,7 @@ function syncToGuests(){
 function joinOnlineRoom(){
   const raw=$('join-code-input').value.trim().toUpperCase().replace(/^TV-/,'');
   if(!raw)return toast('Ingresa el código de la sala.');
+  leaveVoice();
   closeNet(false);
   isHost=false;gameState=null;joinCode=raw;roomCode=null;guestJoined=false;clearChat();
   store.set('truco-guest',{code:raw,ts:Date.now()});
@@ -1767,12 +2174,14 @@ function guestOnData(d){
   if(d.type==='ERROR'){toast(d.msg);returnToLobby(true);}
   else if(d.type==='CLOSED'){toast('El anfitrión cerró la sala.');returnToLobby(true);}
   else if(d.type==='CHAT_MSG'){addChatMessage(d.msg);}
+  else if(d.type==='VOICE_SIGNAL'){guestOnVoiceSignal(d);}
   else if(d.type==='WAITING_UPDATE'){
     if(!guestJoined){guestJoined=true;clearInterval(joinTimer);joinTimer=null;startPing();}
     onlinePlayers=Array.isArray(d.players)?d.players:[];onlinePlayers.forEach(p=>{p.accent=validAccent(p.accent);});
     lastMode=d.mode;selectedRuleMode=d.ruleMode;
     $('guest-waiting-msg').textContent='Esperando que el anfitrión inicie la partida...';
     renderWaitingList();
+    voiceSyncRoster();
   }else if(d.type==='STATE_SYNC'){
     if(!guestJoined){guestJoined=true;clearInterval(joinTimer);joinTimer=null;startPing();}
     const prev=gameState?gameState.speeches:{};
@@ -1788,6 +2197,7 @@ function guestOnData(d){
     $('btn-leave').classList.remove('hidden');
     $('header-subtitle').textContent=`${gameState.mode.toUpperCase()} • ${gameState.ruleMode==='vira'?'Con Vira':'Tradicional'} • Online • 24 Pts`;
     renderGame();
+    voiceSyncRoster();
     setTimeout(()=>{if(gameState)renderGame();},4100);
   }
 }
